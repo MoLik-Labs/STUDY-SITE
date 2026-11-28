@@ -6,13 +6,13 @@ Mọi thay đổi lớn đều có kiểm thử: `npm test` (check tĩnh + CSP +
 ## [Chưa phát hành]
 
 - **Chỉ còn Vật lí.** Gỡ 7 môn khác khỏi app (trang môn, gợi ý môn, tài liệu). Mã cũ còn trong lịch sử Git.
-  Cột bên ưu tiên mục Vật lí; "Môn tự tạo" vẫn có.
+  Môn tự tạo vẫn có.
 - **Dữ liệu chuyển sang Cloudflare KV**, không còn Firestore và tài khoản dịch vụ. Firebase chỉ còn Auth
   (đăng nhập bằng email liên kết, email + mật khẩu, Google). Dữ liệu Firestore cũ **không** được chuyển: bỏ hẳn theo lựa chọn của chủ dự án.
   Xoá `firestore.rules`, `firestore.indexes.json`, `firebase.json`, `google-auth.js`.
 - API: thêm `/api/v1/profile`, `/api/v1/keys` (dữ liệu Vật lí, lấy theo `since`), `DELETE /api/v1/plan`,
   `DELETE /api/v1/account`. Sửa: lệnh bật/tắt việc không còn bị 415 khi thiếu thân yêu cầu.
-- Firebase SDK chỉ tải phần Auth và App Check (bỏ Firestore). Bản Vật lí không còn tải Firestore.
+- Firebase SDK chỉ còn phần Auth và App Check; mã Firestore không còn trong bundle (khoảng 241 KB → 133 KB).
 - Đồng bộ kế hoạch dùng `base` (mốc server đã biết) để phát hiện xung đột; KV không có giao dịch
   nên kiểm tra là best-effort (xem `docs/API.md`).
 

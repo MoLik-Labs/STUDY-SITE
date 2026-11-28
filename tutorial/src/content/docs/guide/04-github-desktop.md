@@ -1,4 +1,6 @@
-# Commit và push bằng GitHub Desktop
+---
+title: "Commit và push bằng GitHub Desktop"
+---
 
 GitHub Desktop là ứng dụng miễn phí có giao diện đồ hoạ cho Git. Bạn không cần gõ lệnh, nhưng vẫn có đầy đủ tính năng: xem thay đổi, commit, push, pull, tạo nhánh và mở pull request. Đây là cách đơn giản nhất cho người mới mà vẫn chuyên nghiệp.
 
@@ -32,7 +34,7 @@ Sau khi xong, ứng dụng mở repo. Bạn sẽ thấy tên nhánh hiện tại
 5. Bấm **Commit to main** (hoặc tên nhánh bạn đang dùng).
 6. Bấm **Push origin** để đưa lên GitHub.
 
-::: tip Mẹo
+:::tip[Mẹo]
 Không nên làm việc trực tiếp trên `main`. Xem chương 06 để biết cách tạo nhánh riêng trong GitHub Desktop bằng **Current branch → New branch**.
 :::
 
@@ -51,8 +53,8 @@ Sau khi push một nhánh riêng:
 - **File không hiện trong Changes**: file có thể nằm trong `.gitignore`. Ví dụ `node_modules/` là cố ý bị bỏ qua.
 - **Commit nhầm file**: chưa push thì chọn commit gần nhất, bấm chuột phải vào file và **Uncommit**.
 
-::: warning Cảnh báo
+:::caution[Cảnh báo]
 Chỉ bấm *Discard changes* khi thật chắc chắn. Thao tác này xoá vĩnh viễn thay đổi chưa commit.
 :::
 
-Tiếp theo: [làm việc với dòng lệnh Git](05-git-dong-lenh.md).
+Tiếp theo: [làm việc với dòng lệnh Git](../05-git-dong-lenh/).

@@ -1,4 +1,6 @@
-# Thuật ngữ thường gặp
+---
+title: "Thuật ngữ thường gặp"
+---
 
 Tra cứu nhanh. Thuật ngữ được xếp theo bảng chữ cái tiếng Anh, vì đó là cách bạn sẽ gặp chúng trong công cụ.
 
@@ -37,4 +39,4 @@ Tra cứu nhanh. Thuật ngữ được xếp theo bảng chữ cái tiếng Anh
 | **Secret** | Biến bí mật trên Cloudflare, Worker đọc được nhưng không hiện trong mã trang. |
 | **Worker** | Mã chạy trên máy chủ Cloudflare, xử lý yêu cầu của trình duyệt. |
 
-Quay lại [trang tổng quan](/) để đọc lại từ đầu, hoặc đi tới [chương 00](00-gioi-thieu.md).
+Quay lại [trang tổng quan](../../) để đọc lại từ đầu, hoặc đi tới [chương 00](../00-gioi-thieu/).

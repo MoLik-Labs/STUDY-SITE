@@ -1,5 +1,5 @@
 // Giao diện: logic chọn theme, đồng bộ danh sách theme với CSS, tương phản chữ ≥ 4.5:1 (WCAG AA) cho mọi theme,
-// và bảng màu của web hướng dẫn (VitePress) trùng với site chính.
+// và bảng màu của web hướng dẫn (Starlight, tutorial/) trùng với site chính.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const T = await import(pathToFileURL(path.join(ROOT, 'site', 'src', 'theme.js')).href);
 const css = readFileSync(path.join(ROOT, 'site', 'src', 'styles.css'), 'utf8');
-const vpCss = readFileSync(path.join(ROOT, 'tutorial', '.vitepress', 'theme', 'custom.css'), 'utf8');
+const docsCss = readFileSync(path.join(ROOT, 'tutorial', 'src', 'styles', 'palettes.css'), 'utf8');
 
 function memStorage(init = {}) {
   const m = new Map(Object.entries(init));
@@ -24,6 +24,13 @@ function declarations(source, id, selectorRe = null) {
     if (selectorRe && !selectorRe.test(m[1])) continue;
     out = Object.assign(out || {}, parseDecl(m[2]));
   }
+  return out;
+}
+// Như declarations(), nhưng theo thuộc tính tuỳ ý (ví dụ data-palette của web hướng dẫn).
+function declarationsBy(source, attr, id) {
+  const re = new RegExp(`([^{}]*\\[${attr}='${id}'\\][^{}]*)\\{([^}]*)\\}`, 'g');
+  let out = null;
+  for (const m of source.matchAll(re)) out = Object.assign(out || {}, parseDecl(m[2]));
   return out;
 }
 function parseDecl(body) {
@@ -117,15 +124,17 @@ test('tương phản chữ ≥ 4.5:1 trên nền, thẻ và nền phụ, cho m�
 });
 
 test('bảng màu web hướng dẫn trùng với site chính (cùng giá trị cho các token chung)', () => {
-  const map = { paper: 'vp-c-bg', surface: 'vp-c-bg-elv', 'surface-2': 'vp-c-bg-soft', ink: 'vp-c-text-1', 'ink-2': 'vp-c-text-2', muted: 'vp-c-text-3', line: 'vp-c-divider', accent: 'vp-c-brand-1', 'accent-ink': 'vp-button-brand-text', ok: 'vp-c-tip-1', warn: 'vp-c-warning-1', danger: 'vp-c-danger-1', focus: 'vp-c-info-1' };
+  // Token của site chính → biến Starlight tương ứng trong tutorial/src/styles/palettes.css.
+  const map = { paper: 'sl-color-black', surface: 'sl-color-gray-7', 'surface-2': 'sl-color-gray-6', ink: 'sl-color-white', 'ink-2': 'sl-color-text', muted: 'sl-color-gray-3', line: 'sl-color-hairline', accent: 'sl-color-accent', 'accent-ink': 'sl-color-text-invert', ok: 'sl-color-green', warn: 'sl-color-orange', danger: 'sl-color-red', focus: 'sl-color-blue' };
   const diffs = [];
   for (const id of CONCRETE) {
     const a = declarations(css, id, id === 'latte' ? /:root/ : null);
-    const b = declarations(vpCss, id);
-    assert.ok(b, `thiếu khối [data-theme='${id}'] trong custom.css`);
-    for (const [site, vp] of Object.entries(map)) {
-      const x = a[site], y = b['vp-c-bg'] !== undefined ? b[vp] : undefined;
-      if (x && y && x.toLowerCase() !== y.toLowerCase()) diffs.push(`${id} ${site}: site ${x} ≠ hướng dẫn ${y}`);
+    const b = declarationsBy(docsCss, 'data-palette', id);
+    assert.ok(b, `thiếu khối [data-palette='${id}'] trong palettes.css`);
+    for (const [site, sl] of Object.entries(map)) {
+      const x = a[site], y = b[sl];
+      if (!y) { diffs.push(`${id}: thiếu --${sl} trong palettes.css`); continue; }
+      if (x && x.toLowerCase() !== y.toLowerCase()) diffs.push(`${id} ${site}: site ${x} ≠ hướng dẫn ${y}`);
     }
   }
   assert.deepEqual(diffs, []);

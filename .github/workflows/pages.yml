@@ -1,6 +1,6 @@
 name: Hướng dẫn (GitHub Pages)
 
-# Dựng web hướng dẫn (VitePress, tutorial/) và đưa lên GitHub Pages.
+# Dựng web hướng dẫn (Astro + Starlight, tutorial/) và đưa lên GitHub Pages.
 # Pull request: chỉ kiểm tra và dựng thử (link chết làm đỏ). main: dựng và deploy.
 on:
   push:
@@ -25,7 +25,8 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # Astro 7 cần Node ≥ 22.23.4; '22' lấy bản 22.x mới nhất.
+          node-version: '22'
           cache: npm
 
       - name: Cài đặt
@@ -44,7 +45,7 @@ jobs:
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: tutorial/.vitepress/dist
+          path: tutorial/dist
 
   deploy:
     if: github.event_name != 'pull_request'

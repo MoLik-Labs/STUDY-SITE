@@ -1,8 +1,10 @@
-# Tải dự án về máy và chạy thử
+---
+title: "Tải dự án về máy và chạy thử"
+---
 
 Sau chương này bạn có một bản sao đầy đủ của dự án trên máy, chạy được trang web và kiểm thử. Đây là điểm xuất phát cho mọi việc sửa đổi.
 
-::: info Lưu ý
+:::note[Lưu ý]
 Bạn cần quyền truy cập repo `MoLik-Labs/STUDY-SITE`. Nếu chưa có, nhờ chủ dự án thêm bạn vào repo trước.
 :::
 
@@ -53,15 +55,15 @@ npm run serve
 
 Mở trình duyệt, vào địa chỉ:
 
-```
+```text
 http://localhost:8124
 ```
 
-Bạn sẽ thấy trang lịch tuần. Thử các trang khác: `/kinh-te-luong/`, `/physic/`, `/tai-khoan/`.
+Bạn sẽ thấy trang lịch tuần. Thử các trang khác: `/physic/`, `/tai-khoan/`.
 
 Để dừng máy chủ, nhấn `Ctrl + C` trong cửa sổ Terminal.
 
-::: tip Mẹo
+:::tip[Mẹo]
 Máy chủ thử chỉ phục vụ những gì đã được dựng vào `dist/`. Sau khi sửa mã trong `site/`, hãy chạy `npm run build` rồi tải lại trang.
 :::
 
@@ -82,4 +84,4 @@ Web hướng dẫn này nằm tại `/huong-dan/` trên trang đã dựng. Sau k
 - **`EADDRINUSE` hoặc cổng 8124 đã bận**: một máy chủ khác đang chạy. Đóng cửa sổ đó hoặc đổi cổng trong lệnh `serve`.
 - **Trang trắng hoặc thiếu nội dung**: chạy `npm run build` rồi tải lại trang.
 
-Tiếp theo: [upload file lên GitHub bằng trình duyệt](03-upload-tren-web.md).
+Tiếp theo: [upload file lên GitHub bằng trình duyệt](../03-upload-tren-web/).

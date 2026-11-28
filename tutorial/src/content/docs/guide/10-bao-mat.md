@@ -1,4 +1,6 @@
-# Bảo mật khi làm việc
+---
+title: "Bảo mật khi làm việc"
+---
 
 Mã nguồn công khai có thể bị quét bởi các công cụ tự động trong vài phút sau khi xuất hiện. Chương này nói về những thứ không bao giờ được đưa vào repo, cách lưu chúng đúng chỗ, và việc cần làm khi lỡ làm lộ.
 
@@ -23,7 +25,7 @@ Dự án dùng hai loại cấu hình trên Cloudflare Workers:
 
 Quy tắc: **nếu giá trị có thể dùng để chiếm quyền hoặc đọc dữ liệu riêng tư, nó là Secret**. Thêm Secret trong Cloudflare: **Workers & Pages → chọn Worker → Settings → Variables and Secrets**.
 
-Khoá web Firebase (`apiKey`, `appId`) là công khai theo thiết kế của Firebase. Bảo vệ dữ liệu thật nằm ở quy tắc `firestore.rules`, không nằm ở việc giấu khoá.
+Khoá web Firebase (`apiKey`, `appId`) là công khai theo thiết kế của Firebase. Bảo vệ dữ liệu thật nằm ở Worker: mỗi yêu cầu phải có token đăng nhập, và Worker chỉ cho đọc hoặc ghi dữ liệu của đúng người đó (xem `docs/API.md`), không nằm ở việc giấu khoá.
 
 ## Bí mật đã lộ thì làm gì
 
@@ -35,7 +37,7 @@ Thứ tự quan trọng. Làm đúng thứ tự, theo đúng thời gian:
 4. **Xoá khỏi repo** nếu cần. Nhưng nhớ rằng lịch sử git vẫn giữ nó, nên bước 1 mới là bước cứu cánh.
 5. **Báo chủ dự án.**
 
-::: warning Cảnh báo
+:::caution[Cảnh báo]
 Xoá file rồi commit lại không làm mất bí mật khỏi lịch sử. Chỉ việc thu hồi bí mật mới đảm bảo an toàn.
 :::
 
@@ -57,7 +59,7 @@ Dự án có tính năng đăng nhập và đồng bộ. Khi làm việc với d
 
 - Không tải dữ liệu thật về máy để thử nghiệm. Dùng dữ liệu giả.
 - Không ghi log dữ liệu cá nhân hay nội dung người dùng.
-- Đọc `docs/FIREBASE-SETUP.md` và `firestore.rules` trước khi đổi bất kỳ quy tắc nào.
+- Đọc `docs/FIREBASE-SETUP.md` và `docs/API.md` trước khi đổi cách kiểm quyền hoặc cách lưu dữ liệu.
 
 ## Khi cần chia sẻ thông tin cho người khác
 
@@ -66,4 +68,4 @@ Không gửi bí mật qua chat, email hay ảnh. Thay vào đó:
 - Dùng trình quản lý mật khẩu có chia sẻ có kiểm soát.
 - Hoặc để người có quyền tự tạo bí mật trên dịch vụ đó.
 
-Tiếp theo: [thuật ngữ thường gặp](11-thuat-ngu.md).
+Tiếp theo: [thuật ngữ thường gặp](../11-thuat-ngu/).

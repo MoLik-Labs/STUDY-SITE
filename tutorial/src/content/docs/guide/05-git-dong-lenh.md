@@ -1,4 +1,6 @@
-# Làm việc với dòng lệnh Git
+---
+title: "Làm việc với dòng lệnh Git"
+---
 
 Dòng lệnh cho bạn kiểm soát chính xác nhất và chạy nhanh nhất khi đã quen. Chương này dạy vòng lệnh cơ bản, cách viết thông điệp commit tốt, và cách xử lý tình huống thường gặp.
 
@@ -41,7 +43,7 @@ git commit -m "Sửa ví dụ lệnh git pull trong chương 5"
 git push
 ```
 
-::: tip Mẹo
+:::tip[Mẹo]
 Dùng `git add tên-file` cho từng file thay vì `git add .`. Cách này tránh commit nhầm file không liên quan.
 :::
 
@@ -74,7 +76,7 @@ Một thông điệp tốt trả lời được câu hỏi "commit này làm gì
 
 Ví dụ tốt:
 
-```
+```text
 Sửa lỗi ngày trong lịch tuần khi chuyển múi giờ
 
 Ngày được tính theo UTC nên lệch một ngày với người dùng Việt Nam.
@@ -119,4 +121,4 @@ git stash pop
 - `git reset --hard`: xoá mọi thay đổi chưa commit, không khôi phục được. Đừng dùng khi chưa chắc.
 - `git commit --amend`: sửa commit gần nhất. An toàn **trước khi push**. Sau khi đã push thì không nên.
 
-Tiếp theo: [làm việc theo nhánh và pull request](06-nhanh-va-pull-request.md).
+Tiếp theo: [làm việc theo nhánh và pull request](../06-nhanh-va-pull-request/).

@@ -1,10 +1,12 @@
-# Bắt đầu từ đâu: dự án, Git và GitHub
+---
+title: "Bắt đầu từ đâu: dự án, Git và GitHub"
+---
 
 Trang này giải thích **dự án STUDY-SITE là gì**, các khái niệm cơ bản (repo, commit, nhánh, push), và bạn sẽ làm được gì sau khi đọc hết hướng dẫn.
 
 ## Dự án này là gì?
 
-STUDY-SITE là một trang web miễn phí giúp lập kế hoạch học: lịch tuần, việc cần làm, bấm giờ Pomodoro, ôn tập bằng thẻ ghi nhớ, và tài liệu của 8 môn năm 2. Trang chạy trên **Cloudflare Workers**. Đăng nhập và đồng bộ dùng **Firebase** ở gói miễn phí.
+STUDY-SITE là một trang web miễn phí giúp học Vật lí (Vật lí 9 và luyện thi chuyên Lý): lịch tuần, việc cần làm, bấm giờ Pomodoro, ôn tập bằng thẻ ghi nhớ. Trang chạy trên **Cloudflare Workers**. Đăng nhập dùng **Firebase Auth** ở gói miễn phí, còn dữ liệu đồng bộ được lưu trong **Cloudflare KV**.
 
 Mã nguồn nằm trên GitHub tại `MoLik-Labs/STUDY-SITE`. Toàn bộ lịch sử thay đổi, ai sửa gì và lúc nào, đều được ghi lại.
 
@@ -51,17 +53,17 @@ Bạn không cần nhớ hết, nhưng nên biết những thư mục chính:
 | Thư mục / file | Nội dung | Có nên sửa tay không? |
 |---|---|---|
 | `site/` | Khung trang web, logic, giao diện, kiểm thử | Có. Đây là nơi làm việc hằng ngày. |
-| `site/src/` | `app.js`, `logic.js`, `cloud.js`, `courses.js` | Có |
+| `site/src/` | `app.js`, `logic.js`, `cloud.js`, `api.js` | Có |
 | `site/test/` | Các bài kiểm thử | Có, khi thêm tính năng |
-| `src/` | Mã của bản Vật lí (app riêng) | Chỉ khi làm việc với Vật lí |
+| `src/` | Mã của trang Vật lí (`/physic/`) | Chỉ khi làm việc với Vật lí |
 | `docs/` | Tài liệu kỹ thuật (Firebase, Cloudflare, API) | Có |
 | `dist/` | Bản đã dựng sẵn, Cloudflare dùng để triển khai | **Không sửa tay.** Luôn tạo bằng `npm run build`. |
 | `tutorial/` | Chính web hướng dẫn này | Có |
 | `wrangler.jsonc` | Cấu hình Cloudflare Workers | Cẩn thận |
-| `firestore.rules` | Quy tắc bảo mật dữ liệu | Cẩn thận, phải kiểm tra kỹ |
+| `site/src/api.js` | Máy chủ API và MCP, kiểm quyền và ghi dữ liệu vào Cloudflare KV | Cẩn thận, phải kiểm tra kỹ |
 | `package.json` | Danh sách thư viện và lệnh (`npm run ...`) | Cẩn thận |
 
-::: info Lưu ý
+:::note[Lưu ý]
 `dist/` được commit cùng mã nguồn một cách có chủ đích. Chương 07 giải thích vì sao.
 :::
 
@@ -74,4 +76,4 @@ Bạn không cần nhớ hết, nhưng nên biết những thư mục chính:
 - Chọn cách làm việc phù hợp: trình duyệt, Codespaces, VS Code hoặc terminal.
 - Tránh các lỗi thường gặp và không làm lộ khoá bí mật.
 
-Tiếp theo: [chuẩn bị máy và tài khoản](01-chuan-bi.md).
+Tiếp theo: [chuẩn bị máy và tài khoản](../01-chuan-bi/).

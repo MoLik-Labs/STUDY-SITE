@@ -1,10 +1,12 @@
-# Quy trình riêng của STUDY-SITE
+---
+title: "Quy trình riêng của STUDY-SITE"
+---
 
 Chương này nói về những điều đặc thù của dự án này, và vì sao chúng khác với một dự án web thông thường. Đọc kỹ trước khi sửa mã nguồn lần đầu.
 
 ## Tóm tắt quy trình
 
-```
+```text
 sửa site/ hoặc tutorial/
    ↓
 npm run build        ← dựng lại dist/
@@ -24,7 +26,7 @@ CI kiểm tra lại: dist/ khớp nguồn, test xanh, cấu hình Cloudflare h�
 
 Hệ quả: **nếu bạn sửa mã nguồn mà quên dựng lại `dist/`, CI sẽ đỏ** ở bước *Bản dist/ phải khớp với bản đã commit*. Cách sửa là chạy `npm run build`, thêm `dist/` vào commit, rồi push lại.
 
-::: danger Quy tắc
+:::danger[Quy tắc]
 Không sửa tay file trong `dist/`. Sửa nguồn trong `site/` hoặc `tutorial/`, rồi dựng lại.
 :::
 
@@ -84,4 +86,4 @@ Thứ tự này giúp lỗi nằm đúng chỗ, và giữ logic có thể kiểm
 - [ ] Không có file `.env`, khoá JSON, hay mật khẩu trong danh sách.
 - [ ] Thông điệp commit rõ ràng.
 
-Tiếp theo: [các cách làm việc hiệu quả](08-lam-viec-hieu-qua.md).
+Tiếp theo: [các cách làm việc hiệu quả](../08-lam-viec-hieu-qua/).

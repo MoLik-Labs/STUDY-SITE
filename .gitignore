@@ -35,9 +35,10 @@ dev.vars
 .wrangler/
 site-dist/
 
-# bản dựng thử cũ của web hướng dẫn (đã chuyển vào dist/huong-dan/)
+# bản dựng web hướng dẫn (Astro + Starlight), do CI dựng lại khi triển khai
 tutorial/dist/
 
-# web hướng dẫn (VitePress): bản dựng và bộ nhớ đệm, triển khai qua GitHub Pages
-tutorial/.vitepress/dist/
-tutorial/.vitepress/cache/
+# web hướng dẫn (Astro): bộ nhớ đệm của Astro (tutorial/.astro/ đã có ở trên)
+
+# web hướng dẫn (Astro + Starlight): cache
+tutorial/.astro/

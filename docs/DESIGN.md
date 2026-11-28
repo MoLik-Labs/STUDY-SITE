@@ -1,7 +1,7 @@
 # Thiết kế giao diện site (Kế hoạch học)
 
-Nguồn chân lý cho token và quy tắc: `site/src/styles.css` (site chính) và `tutorial/.vitepress/theme/custom.css`
-(web hướng dẫn). Hai bảng màu phải trùng nhau; `site/test/theme.test.mjs` kiểm tra điều đó.
+Nguồn chân lý cho token và quy tắc: `site/src/styles.css` (site chính) và `tutorial/src/styles/palettes.css` và `tutorial/src/styles/site.css`
+(web hướng dẫn, Starlight). Hai bảng màu phải trùng nhau; `site/test/theme.test.mjs` kiểm tra điều đó.
 
 ## Chế độ và đối tượng
 
@@ -67,7 +67,7 @@ trạng thái rỗng, và lỗi (`.alert`, `.msg.err`). Vùng chạm tối thi�
 
 - Đã làm: năm theme + Theo máy, trình duyệt (vùng chọn, thanh cuộn, con trỏ), nút, thẻ "Hôm nay",
   thẻ môn, ô "Nên học tiếp", ngày hôm nay trong lịch tuần, mục Giao diện ở Tài khoản.
-- Web hướng dẫn (`tutorial/`, VitePress): cùng bảng màu, dùng khối cảnh báo chuẩn của VitePress
-  (Mẹo, Lưu ý, Cảnh báo). Triển khai qua GitHub Pages.
+- Web hướng dẫn (`tutorial/`, Astro + Starlight): cùng bảng màu, khối cảnh báo của Starlight
+  (Mẹo, Lưu ý, Cảnh báo, Quy tắc). Triển khai qua GitHub Pages.
 - Chưa làm: bố cục lại trang môn, lịch tuần (kéo thả), trang Quyền riêng tư.
 - Vật lí (`/physic/`) là app riêng (~20 000 dòng), chưa đổi theo theme trong đợt này.

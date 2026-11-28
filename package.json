@@ -27,9 +27,10 @@
     "test": "node site/build.mjs --out /tmp/sf-test-dist && node docs-site/build.mjs && node --test site/test/*.test.mjs docs-site/test/*.test.mjs tutorial/test/*.test.mjs",
     "serve": "node site/test/serve.mjs --port 8124",
     "docs": "node docs-site/build.mjs",
-    "docs:dev": "vitepress dev tutorial",
-    "docs:build": "vitepress build tutorial",
-    "docs:preview": "vitepress preview tutorial",
+    "docs:dev": "astro dev --root tutorial",
+    "docs:build": "astro build --root tutorial",
+    "docs:preview": "astro preview --root tutorial",
+    "docs:check": "astro check --root tutorial && node --test tutorial/test/*.test.mjs",
     "deploy": "node site/build.mjs && npx wrangler deploy",
     "preview": "node site/build.mjs && npx wrangler dev"
   },
@@ -37,10 +38,11 @@
     "node": ">=18"
   },
   "devDependencies": {
+    "@astrojs/starlight": "^0.43.2",
+    "astro": "^7.4.13",
     "esbuild": "0.28.2",
     "jsdom": "^25.0.1",
-    "marked": "^15.0.12",
-    "vitepress": "1.6.4"
+    "marked": "^15.0.12"
   },
   "dependencies": {
     "firebase": "13.4.0"

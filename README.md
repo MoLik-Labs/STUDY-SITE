@@ -23,11 +23,11 @@ npm run build          # node site/build.mjs → dist/
 npm run serve          # máy chủ thử tại :8124 (đọc biến FIREBASE_* từ môi trường)
 npm test               # build tạm + kiểm thử site (node:test + jsdom)
 npm run deploy         # build + npx wrangler deploy
-npm run docs:dev       # web hướng dẫn (VitePress) tại :5173
-npm run docs:build     # dựng web hướng dẫn → tutorial/.vitepress/dist (link chết làm lỗi)
+npm run docs:dev       # web hướng dẫn (Astro + Starlight) tại :4321
+npm run docs:build     # dựng web hướng dẫn → tutorial/dist (link chết làm lỗi)
 ```
 
-Web hướng dẫn GitHub nằm ở `tutorial/` (VitePress), triển khai qua GitHub Pages bởi
+Web hướng dẫn GitHub nằm ở `tutorial/` (Astro + Starlight), triển khai qua GitHub Pages bởi
 `.github/workflows/pages.yml` khi merge vào `main`. Trên Pages, bật: Settings → Pages → Source: GitHub Actions.
 
 Kiểm thử trình duyệt (cần Chromium và Playwright): `tools/browser/account_flow.py`,
@@ -54,7 +54,7 @@ src/               mã nguồn Vật lí (build.py --physics-only) và module d�
 dist/              đầu ra đã commit (CI kiểm tra khớp với nguồn)
 tools/browser/     kiểm thử trình duyệt
 docs/              tài liệu (API, DESIGN, PERFORMANCE, CLOUDFLARE, FIREBASE-SETUP, HANDOFF, REWRITE-PLAN)
-tutorial/          web hướng dẫn GitHub (VitePress): guide/NN-*.md là nội dung, .vitepress/ là cấu hình và theme
+tutorial/          web hướng dẫn GitHub (Astro + Starlight): src/content/docs/guide/NN-*.md là nội dung, astro.config.mjs và src/ là cấu hình và giao diện
 ```
 
 ## Ghi chú

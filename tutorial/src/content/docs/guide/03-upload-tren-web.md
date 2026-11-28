@@ -1,4 +1,6 @@
-# Upload file lên GitHub bằng trình duyệt
+---
+title: "Upload file lên GitHub bằng trình duyệt"
+---
 
 Cách này không cần cài gì, chỉ cần trình duyệt. Phù hợp khi bạn muốn thêm vài file tài liệu, ảnh hoặc sửa nhanh một file văn bản. Không phù hợp để sửa mã nguồn của trang web, vì mã đó cần được dựng và kiểm thử trước khi commit (xem chương 07).
 
@@ -33,7 +35,7 @@ Với file lớn hơn hoặc số lượng nhiều hơn, dùng GitHub Desktop ho
    - **Create a new branch for this commit and start a pull request**: tạo nhánh riêng và mở pull request. **Đây là lựa chọn an toàn hơn**, đặc biệt khi làm việc chung.
 8. Bấm **Commit changes** hoặc **Propose changes**.
 
-::: tip Mẹo
+:::tip[Mẹo]
 Luôn chọn tuỳ chọn tạo nhánh mới. Nếu có gì sai, người khác có thể xem và góp ý trước khi gộp vào `main`.
 :::
 
@@ -52,8 +54,8 @@ Nhấn phím `.` (dấu chấm) khi đang xem repo trên GitHub để mở trìn
 - Nếu là pull request, xem tab **Checks** để biết CI có chạy xong không.
 - Kiểm tra đường dẫn file đúng thư mục bạn muốn.
 
-::: warning Cảnh báo
+:::caution[Cảnh báo]
 Commit đã đẩy lên GitHub không xoá được hoàn toàn khỏi lịch sử. Nếu lỡ upload thứ không nên (mật khẩu, khoá bí mật), đừng chỉ xoá file: làm theo chương 10 để thu hồi khoá trước.
 :::
 
-Tiếp theo: [dùng GitHub Desktop để commit và push](04-github-desktop.md).
+Tiếp theo: [dùng GitHub Desktop để commit và push](../04-github-desktop/).

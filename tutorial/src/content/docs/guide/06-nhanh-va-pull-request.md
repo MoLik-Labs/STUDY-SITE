@@ -1,4 +1,6 @@
-# Làm việc theo nhánh và pull request
+---
+title: "Làm việc theo nhánh và pull request"
+---
 
 Đây là cách làm việc chuyên nghiệp nhất để không làm hỏng bản chính. Mỗi việc mới nằm trên một nhánh riêng. Khi xong, bạn mở một **pull request** (PR) để người khác xem và gộp vào `main`.
 
@@ -88,8 +90,8 @@ git branch -d docs/huong-dan-upload
 
 Xoá nhánh trên GitHub thường được thực hiện bằng nút **Delete branch** hiện ngay sau khi gộp.
 
-::: tip Mẹo
+:::tip[Mẹo]
 Giữ nhánh ngắn. Một nhánh chỉ nên làm một việc và sống vài ngày. Nhánh sống lâu dễ xung đột với `main` và khó xem lại.
 :::
 
-Tiếp theo: [quy trình riêng của dự án STUDY-SITE](07-quy-trinh-du-an.md).
+Tiếp theo: [quy trình riêng của dự án STUDY-SITE](../07-quy-trinh-du-an/).

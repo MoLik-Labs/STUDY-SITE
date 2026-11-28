@@ -1,97 +1,107 @@
 # API v1 và máy chủ MCP
 
-Cùng một Worker (`site/src/api.js`) phục vụ REST `/api/v1/…` và MCP tại `/api/v1/mcp`. Mọi thao tác dùng chung một bộ hàm nên hai bên luôn cho cùng kết quả.
+Cùng một Worker phục vụ trang, API và MCP. Dữ liệu nằm trong Cloudflare KV (binding `DATA`).
+Mọi phản hồi có `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, `X-Robots-Tag: noindex`.
+Không mở CORS: API dành cho công cụ phía máy chủ hoặc cho chính trang web.
 
-## Bật trên Cloudflare (một lần)
+## Xác thực
 
-1. **Tạo tài khoản dịch vụ** trong Google Cloud Console của project Firebase (`study-focus-fox`):
-   IAM → Service Accounts → Create. Chỉ cấp vai trò **Cloud Datastore User** (`roles/datastore.user`). Không cấp thêm vai trò nào.
-2. **Tạo khoá JSON** cho tài khoản đó (Keys → Add key → JSON). Đây là bí mật, không commit, không gửi qua chat.
-3. **Đặt secret trên Worker**: Workers & Pages → foxfocus → Settings → Variables and Secrets → Add → loại **Secret**, tên `FIREBASE_SERVICE_ACCOUNT`, giá trị là toàn bộ nội dung JSON.
-4. Xoay khoá mỗi 6–12 tháng: tạo khoá mới, cập nhật secret, xoá khoá cũ trong Google Cloud.
+Gửi `Authorization: Bearer <token>`. Có hai loại token:
 
-Không có secret thì mọi phần **mã kết nối** trả 503 (`not_configured`). API đăng nhập trên trang vẫn chạy bình thường.
-
-## Mô hình bảo mật
-
-| Lớp | Cách làm |
-|---|---|
-| Đăng nhập trên trang | Firebase ID token (RS256, kiểm chữ ký theo khoá Google, iss/aud/exp/iat/auth_time/sub). Từ chối ẩn danh, `alg: none`, HS256. |
-| Dữ liệu với ID token | Gọi Firestore REST bằng **chính token người dùng**, nên `firestore.rules` vẫn là lớp bảo vệ. |
-| Mã kết nối `sft_…` | Ngẫu nhiên 256 bit. Máy chủ chỉ lưu **SHA-256** trong `apiTokens/{hash}`. Mã gốc chỉ hiện một lần lúc tạo. |
-| Phạm vi | `plan:read`, `plan:write`, `tasks:read`, `tasks:write`, `cards:read`, `cards:write`. Mỗi thao tác khai báo phạm vi cần thiết. |
-| Hạn dùng | Mặc định 30 ngày, tối đa 90 ngày. Tối đa 10 mã còn hạn mỗi người. |
-| Quyền quản lý mã | Chỉ đăng nhập trên trang. Mã kết nối **không** tạo, liệt kê hay thu hồi được mã khác. |
-| Dữ liệu cá nhân bằng mã | Tài khoản dịch vụ đọc/ghi `planners/{uid}`; **uid luôn lấy từ bản ghi mã** đã xác thực, không lấy từ yêu cầu. |
-| Thu hồi | Chủ mã xoá mã; người khác nhận 404. Mã hết hạn bị từ chối tự động. |
-| Tốc độ | 120 yêu cầu/phút mỗi người (bộ đếm trong từng Worker). Vượt thì 429 kèm `Retry-After`. |
-| Trình duyệt | Không CORS; `Cache-Control: no-store`; `X-Robots-Tag: noindex`. |
-
-**Đánh đổi cần biết:** tài khoản dịch vụ bỏ qua quy tắc Firestore. Vì vậy mã trong `src/api.js` phải luôn lấy uid từ bản ghi mã, và mọi đường dẫn Firestore phải gắn với uid đó. Các test trong `site/test/api.test.mjs` kiểm việc này (mã của Alice không đụng dữ liệu của Bob).
-
-## Thao tác REST
-
-Gửi `Authorization: Bearer <token>`. Body JSON dùng `Content-Type: application/json`. Lỗi trả `{"error":{"code","message"}}`.
-
-| Phương thức | Đường dẫn | Phạm vi |
+| Loại | Lấy ở đâu | Quyền |
 |---|---|---|
-| GET | `/api/v1/me` | (mọi token) |
-| GET / PUT | `/api/v1/plan` | `plan:read` / `plan:write` |
-| GET | `/api/v1/tasks?date=YYYY-MM-DD` | `tasks:read` |
-| POST | `/api/v1/tasks` `{title, date, course?}` | `tasks:write` |
-| POST | `/api/v1/tasks/{id}/toggle` | `tasks:write` |
-| DELETE | `/api/v1/tasks/{id}` | `tasks:write` |
-| GET | `/api/v1/cards/due` | `cards:read` |
-| POST | `/api/v1/cards` `{front, back?, course?}` | `cards:write` |
-| POST | `/api/v1/cards/{id}/review` `{remembered: true|false}` | `cards:write` |
-| DELETE | `/api/v1/cards/{id}` | `cards:write` |
-| GET / POST | `/api/v1/exams` `{title, date, course?}` | `plan:read` / `plan:write` |
-| DELETE | `/api/v1/exams/{id}` | `plan:write` |
-| GET | `/api/v1/progress` | `plan:read` |
-| GET / POST | `/api/v1/tokens` | chỉ đăng nhập trên trang |
-| DELETE | `/api/v1/tokens/{id}` | chỉ đăng nhập trên trang |
+| ID token Firebase | Trang Tài khoản (đăng nhập) | Đầy đủ |
+| Mã kết nối `sft_…` | Trang Tài khoản → Mã kết nối | Theo phạm vi đã chọn và hạn dùng |
 
-Tham số `utc_offset` (phút) tính "hôm nay" theo múi giờ; mặc định +420 (Việt Nam).
+**ID token**: Worker kiểm chữ ký RS256 bằng khoá công khai của Google, cùng `iss`, `aud`, `exp`, `iat`, `auth_time`,
+`sub`. Tài khoản ẩn danh bị từ chối (403 `anonymous`).
 
-Ghi kế hoạch (`PUT /api/v1/plan`) cần gửi `base` là mốc `updated` đã đọc. Nếu máy chủ mới hơn thì trả 409 và không ghi đè.
+**Mã kết nối**: máy chủ chỉ lưu SHA-256 của mã (`tok:{sha256}`). Mã gốc chỉ hiện một lần khi tạo.
+Mã có hạn từ 1 đến 90 ngày (mặc định 30); KV tự xoá bản ghi khi hết hạn. Mỗi người tối đa 10 mã còn hiệu lực.
+uid luôn lấy từ bản ghi mã, không lấy từ yêu cầu.
 
-## Tạo mã kết nối
+Phạm vi: `plan:read`, `plan:write`, `tasks:read`, `tasks:write`, `cards:read`, `cards:write`.
+Thiếu quyền → 403 `scope`.
 
-Trên trang, người dùng đăng nhập rồi gọi `POST /api/v1/tokens` với token đăng nhập:
+## Lỗi
 
-```
-{"name": "Trợ lý AI", "scopes": ["plan:read", "tasks:write"], "days": 30}
-```
+Mọi lỗi có dạng `{"error": {"code": "...", "message": "..."}}` với câu tiếng Việt.
 
-Phản hồi có `token` (chỉ hiện một lần). Lưu lại ngay.
+| Mã HTTP | `code` | Ý nghĩa |
+|---|---|---|
+| 400 | `invalid`, `bad_json` | Dữ liệu sai |
+| 401 | `unauthenticated` | Token sai, hết hạn hoặc đã thu hồi |
+| 403 | `scope`, `id_only`, `anonymous` | Thiếu quyền; thao tác chỉ dùng đăng nhập trên trang; hoặc đăng nhập ẩn danh (không được phép) |
+| 404 | `not_found` | Không có, hoặc không phải của bạn |
+| 409 | `conflict`, `limit` | Dữ liệu đã đổi ở nơi khác; hoặc đã đủ 10 mã |
+| 413 | `too_large` | Quá giới hạn kích thước |
+| 415 | `unsupported_media_type` | Thiếu `Content-Type: application/json` |
+| 429 | `rate_limited` | Quá 120 yêu cầu mỗi phút (`Retry-After: 60`) |
+| 502 | `upstream` | Firebase (lấy khoá xác thực) tạm không phản hồi; thử lại sau |
+| 503 | `not_configured`, `upstream` | Chưa bật Firebase hoặc chưa có binding KV; hoặc dịch vụ tạm thời không sẵn sàng |
 
-## Kết nối MCP
+## Kế hoạch học (`plan:read` / `plan:write`)
 
-- URL: `https://<tên-miền>/api/v1/mcp`
-- Xác thực: `Authorization: Bearer sft_…`
-- Giao thức: Streamable HTTP, JSON-RPC 2.0, phiên bản `2025-06-18` (chấp nhận `2025-03-26`).
-- Công cụ, hiện theo đúng phạm vi của mã: `list_tasks`, `add_task`, `toggle_task`, `list_due_cards`, `add_card`, `review_card`, `list_exams`, `add_exam`, `progress`.
+- `GET /api/v1/plan` → `{state}`. Chưa có dữ liệu thì `state` là kế hoạch rỗng.
+- `PUT /api/v1/plan` với `{state, base}` → `{state}` (có `state.updated` do máy chủ đóng dấu).
+  `base` là mốc `updated` máy đã biết lần đồng bộ gần nhất. Nếu máy chủ mới hơn `base`, trả 409.
+  Thân tối đa 1 MB.
+- `DELETE /api/v1/plan` (chỉ đăng nhập trên trang) → 204.
 
-Ví dụ cấu hình cho client hỗ trợ HTTP MCP:
+**Giới hạn của KV:** KV không có giao dịch có điều kiện. Kiểm tra `base` đọc rồi mới ghi, nên hai thiết bị
+ghi đúng cùng một lúc có thể ghi đè nhau. Với một người học dùng hai thiết bị, rủi ro này hiếm.
+Nếu cần chắc chắn tuyệt đối, phải chuyển sang Durable Objects hoặc D1 (có giao dịch).
+
+## Việc cần làm, thẻ ôn, kỳ thi, tiến độ
+
+| Lệnh | Quyền | Ghi chú |
+|---|---|---|
+| `GET /api/v1/tasks?date=YYYY-MM-DD` | tasks:read | Mặc định là hôm nay theo `utc_offset` (phút, mặc định +420) |
+| `POST /api/v1/tasks` `{title, date, course?}` | tasks:write | 201 |
+| `POST /api/v1/tasks/{id}/toggle` | tasks:write | Đánh dấu xong/chưa xong |
+| `DELETE /api/v1/tasks/{id}` | tasks:write | 204 |
+| `GET /api/v1/cards/due` | cards:read | Thẻ đến hạn hôm nay |
+| `POST /api/v1/cards` `{front, back?}` | cards:write | 201, tối đa 1000 thẻ |
+| `POST /api/v1/cards/{id}/review` `{remembered}` | cards:write | Nhớ thì tăng hộp; quên thì về hộp 0 |
+| `DELETE /api/v1/cards/{id}` | cards:write | 204 |
+| `GET /api/v1/exams` | plan:read | Kỳ thi sắp tới và `daysLeft` |
+| `POST /api/v1/exams` `{title, date, course?}` | plan:write | 201 |
+| `DELETE /api/v1/exams/{id}` | plan:write | 204 |
+| `GET /api/v1/progress` | plan:read | Tiến độ 7 ngày gần nhất |
+
+## Dữ liệu Vật lí và hồ sơ (chỉ đăng nhập trên trang)
+
+- `GET /api/v1/keys[?since=ISO]` → `{keys: [{key, value, updatedAt}], serverTime}`. `since` chỉ trả khoá đổi sau mốc đó.
+- `PUT /api/v1/keys` `{items: [{key, value}]}`: tối đa 200 mục mỗi lần, thân tối đa 4 MB. Tên khoá `[A-Za-z0-9_-]{1,40}`,
+  giá trị là chuỗi tối đa 900 000 ký tự. Toàn bộ dữ liệu một người tối đa 8 MB và 300 khoá.
+- `DELETE /api/v1/keys` → 204.
+- `GET /api/v1/profile` và `PUT /api/v1/profile` `{displayName?, className?, grade?}`: trường nào không gửi thì giữ nguyên.
+  Độ dài tối đa: tên 60, lớp 40, khối 40.
+- `DELETE /api/v1/account` → 204: xoá kế hoạch, hồ sơ, dữ liệu Vật lí và mọi mã kết nối. Việc xoá tài khoản Firebase do trình duyệt làm sau đó.
+
+## Mã kết nối
+
+- `GET /api/v1/tokens` → danh sách mã còn hiệu lực (không có mã gốc).
+- `POST /api/v1/tokens` `{name, scopes, days?}` → 201 `{token, id, name, scopes, createdAt, expiresAt}`. Mã gốc chỉ hiện một lần.
+- `DELETE /api/v1/tokens/{id}` → 204. Mã của người khác trả 404.
+
+## Máy chủ MCP
+
+`POST /api/v1/mcp` theo Streamable HTTP, JSON-RPC 2.0. Hỗ trợ `initialize`, `ping`, `tools/list`, `tools/call`.
+Batch tối đa 20 yêu cầu, thân tối đa 64 KB. `GET` trả 405.
+
+Công cụ (chỉ hiện khi mã có quyền): `list_tasks`, `add_task`, `toggle_task`, `list_due_cards`, `add_card`,
+`review_card`, `list_exams`, `add_exam`, `progress`. Lỗi nghiệp vụ trả `isError: true` trong kết quả công cụ.
+
+Ví dụ cấu hình (công cụ hỗ trợ MCP qua HTTP):
 
 ```json
 {
   "mcpServers": {
-    "ke-hoach-hoc": {
+    "study-focus-fox": {
       "url": "https://<tên-miền>/api/v1/mcp",
       "headers": { "Authorization": "Bearer sft_..." }
     }
   }
 }
 ```
-
-**Đồng ý về dữ liệu:** mã cho phép đọc và/hoặc ghi việc cần làm, thẻ ôn và kỳ thi theo phạm vi đã chọn. Chỉ cấp mã cho ứng dụng bạn tin tưởng, và thu hồi khi không dùng nữa.
-
-## Kiểm thử
-
-```
-node --test --test-force-exit site/test/api.test.mjs
-node --test --test-force-exit site/test/google-auth.test.mjs
-```
-
-Chưa kiểm được trong sandbox: gọi thật tới Firestore và Google bằng tài khoản dịch vụ (sandbox không truy cập được các host này). Cần chạy một lần trên bản đã deploy: tạo mã, gọi `/api/v1/me`, thu hồi mã.

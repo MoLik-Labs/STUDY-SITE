@@ -6,7 +6,7 @@ import os, sys
 from playwright.sync_api import sync_playwright
 
 BASE = os.environ.get('BASE', 'http://127.0.0.1:8124')
-OFFLINE_PATHS = ['/', '/tai-khoan/', '/quyen-rieng-tu/', '/kinh-te-luong/', '/tieng-trung-noi/', '/physic/']
+OFFLINE_PATHS = ['/', '/tai-khoan/', '/quyen-rieng-tu/', '/physic/']
 fails = []
 
 

@@ -35,14 +35,16 @@ async function listFiles(dir, rel = '') {
 const read = f => readFile(path.join(freshDir, f), 'utf8');
 const sourceText = () => readFile(SOURCE, 'utf8');
 
-test('có 18 trang: tổng quan và 17 mục (0 đến 16), mỗi trang một tiêu đề h1', async () => {
-  assert.equal(fresh.pages.length, 18);
+test('có trang tổng quan và đủ mục đánh số liên tục từ 0, mỗi trang một tiêu đề h1', async () => {
+  const n = splitSource(await sourceText()).sections.length;
+  assert.ok(n >= 8, 'ít nhất 8 mục');
+  assert.equal(fresh.pages.length, n + 1);
   for (const p of fresh.pages) {
     const html = await read(p.file);
     assert.equal((html.match(/<h1>/g) || []).length, 1, p.file + ' có đúng một h1');
   }
   const sections = splitSource(await sourceText()).sections;
-  assert.deepEqual(sections.map(s => s.number), [...Array(17).keys()], 'số mục liên tục từ 0 đến 16');
+  assert.deepEqual(sections.map(s => s.number), [...Array(n).keys()], 'số mục liên tục từ 0 đến ' + (n - 1));
 });
 
 test('không có script inline (khớp CSP) và chỉ tải assets/docs.js', async () => {
@@ -53,7 +55,7 @@ test('không có script inline (khớp CSP) và chỉ tải assets/docs.js', asy
   }
 });
 
-test('menu của mọi trang liệt kê đủ 18 trang và đánh dấu đúng trang hiện tại', async () => {
+test('menu của mọi trang liệt kê đủ mọi trang và đánh dấu đúng trang hiện tại', async () => {
   for (const p of fresh.pages) {
     const html = await read(p.file);
     for (const q of fresh.pages) assert.match(html, new RegExp('href="' + q.file.replace(/\./g, '\\.') + '"'), p.file + ' có liên kết tới ' + q.file);
@@ -106,10 +108,14 @@ test('tên biến FIREBASE_* trong tài liệu đều tồn tại trong cấu h�
 });
 
 test('khối mã có nút sao chép (JS) và bảng được bọc để cuộn ngang khi cần', async () => {
-  const pageWithCode = fresh.pages.find(p => p.file.startsWith('06-'));
-  const html = await read(pageWithCode.file);
-  assert.match(html, /<div class="codewrap"><pre>/);
-  assert.match(html, /<div class="tablewrap"><table>/);
+  let code = false, table = false;
+  for (const p of fresh.pages) {
+    const html = await read(p.file);
+    code ||= /<div class="codewrap"><pre>/.test(html);
+    table ||= /<div class="tablewrap"><table>/.test(html);
+  }
+  assert.ok(code, 'có trang chứa khối mã');
+  assert.ok(table, 'có trang chứa bảng');
   const js = await readFile(path.join(ROOT, 'docs-site', 'assets', 'docs.js'), 'utf8');
   assert.match(js, /'copy'/);
 });

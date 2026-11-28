@@ -39,16 +39,26 @@ function fakeSdk(over = {}) {
     signOut: rec('signOut'),
     lastSignInMs: () => (over.lastSignInMs !== undefined ? over.lastSignInMs : NOW),
     deleteAuthUser: rec('deleteAuthUser'),
-    getDoc: over.getDoc || (async path => (path in docs ? docs[path] : null)),
-    serverNow: () => ({ __serverTime: true }),
-    setDoc: over.setDoc || (async (path, data, opts) => {
-      calls.push(['setDoc', path, data, opts]);
-      const d = { ...data };
-      if (d.updatedAt && d.updatedAt.__serverTime) d.updatedAt = new Date(SERVER_MS).toISOString();
-      docs[path] = { ...(opts && opts.merge ? docs[path] : {}), ...d };
+    // Máy chủ giả trong bộ nhớ: plan, profile, dữ liệu theo khoá. Mốc 'updated' là giờ của MÁY CHỦ.
+    api: over.api || (async (path, opts = {}) => {
+      const method = opts.method || 'GET';
+      calls.push(['api', path, method, opts.body]);
+      if (path === '/api/v1/plan' && method === 'GET') return { state: docs.plan === undefined ? null : docs.plan };
+      if (path === '/api/v1/plan' && method === 'PUT') {
+        if (docs.plan && docs.plan.updated && (!opts.body.base || Date.parse(docs.plan.updated) > Date.parse(opts.body.base))) {
+          throw Object.assign(new Error('Dữ liệu trên máy chủ mới hơn. Đọc lại rồi thử lại.'), { code: 'conflict', friendly: 'Dữ liệu trên máy chủ mới hơn. Đọc lại rồi thử lại.' });
+        }
+        docs.plan = { ...opts.body.state, updated: new Date(SERVER_MS).toISOString() };
+        return { state: docs.plan };
+      }
+      if (path === '/api/v1/plan' && method === 'DELETE') { docs.plan = undefined; return null; }
+      if (path === '/api/v1/profile' && method === 'GET') return { profile: docs.profile || {} };
+      if (path === '/api/v1/profile' && method === 'PUT') { docs.profile = { ...(docs.profile || {}), ...opts.body }; return { profile: docs.profile }; }
+      if (path === '/api/v1/account' && method === 'DELETE') { docs.plan = undefined; docs.profile = undefined; return null; }
+      if (path.startsWith('/api/v1/keys')) return method === 'GET' ? { keys: [] } : null;
+      throw new Error('không có trong máy chủ giả: ' + method + ' ' + path);
     }),
-    deleteDoc: async path => { calls.push(['deleteDoc', path]); delete docs[path]; },
-    deleteCollection: async path => { calls.push(['deleteCollection', path]); },
+    deleteAuthUser: rec('deleteAuthUser'),
   };
   return sdk;
 }
@@ -99,7 +109,7 @@ test('decideSync: lần đầu đồng bộ (chưa có mốc) vẫn an toàn', (
 test('friendlyError: mã Firebase đổi sang tiếng Việt, mã lạ có câu chung', () => {
   assert.match(friendlyError('auth/too-many-requests'), /Gửi quá nhiều/);
   assert.match(friendlyError('auth/unauthorized-domain'), /Authorized domains/);
-  assert.match(friendlyError('permission-denied'), /quy tắc Firestore/);
+  assert.match(friendlyError('conflict'), /sửa ở nơi khác/);
   assert.equal(friendlyError('auth/hoang-gi-do'), 'Có lỗi khi kết nối. Thử lại sau.');
   assert.ok(!/auth\//.test(friendlyError('auth/hoang-gi-do')), 'không hiện mã kỹ thuật');
 });
@@ -185,47 +195,53 @@ test('Google: lỗi khi chuyển hướng thì xoá dấu và báo lỗi', async
   assert.equal(storage.getItem(PENDING_KEY), null);
 });
 
-test('pullPlan / pushPlan: đường dẫn theo uid, state là JSON, kiểm định dạng uid trước', async () => {
+test('pullPlan / pushPlan: kiểm định uid trước, gọi đúng đường dẫn API, mốc là của máy chủ', async () => {
   const { cloud, sdk } = make();
   await assert.rejects(cloud.pullPlan('../../etc'), /không hợp lệ/);
   await assert.rejects(cloud.pushPlan('a/b', {}), /không hợp lệ/);
   assert.equal(sdk.calls.length, 0, 'uid sai không gọi mạng');
 
   assert.equal(await cloud.pullPlan(UID), null, 'chưa có dữ liệu thì null');
-  await cloud.pushPlan(UID, { tasks: [1], updated: 'x' });
-  const saved = sdk.docs['planners/' + UID];
-  assert.equal(typeof saved.state, 'string');
-  assert.deepEqual(JSON.parse(saved.state), { tasks: [1], updated: 'x' });
+  const at = await cloud.pushPlan(UID, { tasks: [1] }, null);
+  assert.equal(at, new Date(SERVER_MS).toISOString(), 'mốc do MÁY CHỦ ghi (không phải đồng hồ máy)');
   const back = await cloud.pullPlan(UID);
-  assert.deepEqual(back.state, { tasks: [1], updated: 'x' });
-  assert.equal(back.updated_at, saved.updatedAt);
-  // mốc là của MÁY CHỦ (SERVER_MS), không phải đồng hồ máy (NOW)
-  assert.equal(saved.updatedAt, new Date(SERVER_MS).toISOString());
+  assert.deepEqual(back.state.tasks, [1]);
+  assert.equal(back.updated_at, at);
+  assert.deepEqual(sdk.calls.filter(c => c[0] === 'api').map(c => [c[1], c[2]]), [
+    ['/api/v1/plan', 'GET'], ['/api/v1/plan', 'PUT'], ['/api/v1/plan', 'GET'],
+  ]);
 });
 
-test('pushPlan: không đọc được mốc server thì trả null, không bịa mốc từ đồng hồ máy', async () => {
-  const { cloud } = make({ over: { getDoc: async () => null } });
-  assert.equal(await cloud.pushPlan(UID, { a: 1 }), null);
-});
-
-test('pushPlan: từ chối kế hoạch quá lớn (giới hạn tài liệu Firestore)', async () => {
+test('pushPlan: gửi kèm base; máy chủ mới hơn thì báo xung đột, không ghi đè', async () => {
   const { cloud, sdk } = make();
-  await assert.rejects(cloud.pushPlan(UID, { big: 'x'.repeat(950000) }), /quá lớn/);
+  sdk.docs.plan = { tasks: [], updated: new Date(SERVER_MS).toISOString() };
+  await assert.rejects(cloud.pushPlan(UID, { tasks: [9] }, new Date(NOW).toISOString()), err => err.code === 'conflict');
+  assert.deepEqual(sdk.docs.plan.tasks, [], 'không ghi đè');
+  const at = await cloud.pushPlan(UID, { tasks: [9] }, new Date(SERVER_MS).toISOString());
+  assert.equal(typeof at, 'string');
+});
+
+test('pushPlan: không đọc được mốc từ máy chủ thì trả null, không bịa mốc từ đồng hồ máy', async () => {
+  const { cloud } = make({ over: { api: async () => ({ state: { a: 1 } }) } });
+  assert.equal(await cloud.pushPlan(UID, { a: 1 }, null), null);
+});
+
+test('pushPlan: từ chối kế hoạch quá lớn trước khi gọi mạng', async () => {
+  const { cloud, sdk } = make();
+  await assert.rejects(cloud.pushPlan(UID, { big: 'x'.repeat(950000) }, null), /quá lớn/);
   assert.equal(sdk.calls.length, 0);
 });
 
-test('pullPlan: dữ liệu hỏng trên đám mây báo lỗi, không ghi đè', async () => {
-  const { cloud, sdk } = make({ over: {} });
-  sdk.docs['planners/' + UID] = { state: '{hong', updatedAt: 'x' };
-  await assert.rejects(cloud.pullPlan(UID), /bị hỏng/);
+test('pullPlan: máy chủ trả dữ liệu không phải đối tượng thì coi như chưa có, không ghi đè', async () => {
+  const { cloud } = make({ over: { api: async () => ({ state: 'hong' }) } });
+  assert.equal(await cloud.pullPlan(UID), null);
 });
 
-test('hồ sơ: lưu gộp (merge) và cắt độ dài; đọc lại đúng tên trường', async () => {
+test('hồ sơ: cắt độ dài, gọi PUT /api/v1/profile; đọc lại đúng tên trường', async () => {
   const { cloud, sdk } = make();
   await cloud.saveProfile(UID, { displayName: 'x'.repeat(100), className: ' 11A2 ' });
-  const call = sdk.calls.find(c => c[0] === 'setDoc' && c[1] === 'users/' + UID);
-  assert.equal(call[2].displayName.length, 60);
-  assert.equal(call[3].merge, true, 'gộp để không xoá trường của app khác');
+  const call = sdk.calls.find(c => c[0] === 'api' && c[1] === '/api/v1/profile' && c[2] === 'PUT');
+  assert.equal(call[3].displayName.length, 60);
   assert.deepEqual(await cloud.getProfile(UID), { displayName: 'x'.repeat(60), className: ' 11A2 ' });
 });
 
@@ -240,23 +256,19 @@ test('signOut: xoá phiên, gợi ý và dấu liên kết dù mạng lỗi', as
   assert.equal(storage.getItem(LINK_KEY), null);
 });
 
-test('deletePlan: xoá planners và toàn bộ users/{uid}/keys', async () => {
+test('deletePlan: gọi DELETE /api/v1/plan', async () => {
   const { cloud, sdk } = make();
   await cloud.deletePlan(UID);
-  assert.deepEqual(sdk.calls.filter(c => c[0] !== 'onUser').map(c => c.slice(0, 2)), [
-    ['deleteDoc', 'planners/' + UID],
-    ['deleteCollection', 'users/' + UID + '/keys'],
-  ]);
+  assert.deepEqual(sdk.calls.filter(c => c[0] === 'api').map(c => [c[1], c[2]]), [['/api/v1/plan', 'DELETE']]);
 });
 
-test('deleteAccount: xoá dữ liệu trước, rồi xoá tài khoản, theo đúng thứ tự', async () => {
+test('deleteAccount: xoá dữ liệu trên máy chủ trước, rồi xoá tài khoản Firebase', async () => {
   const { cloud, sdk, storage } = make({ storage: memStorage({ [HINT_KEY]: '{"uid":"x"}' }) });
-  // đăng nhập để có user
   sdk.authReady = async () => ({ uid: UID, email: 'a@b.co', lastSignInMs: NOW });
   await cloud.init('');
   await cloud.deleteAccount();
-  const order = sdk.calls.map(c => c[0]).filter(n => ['deleteDoc', 'deleteCollection', 'deleteAuthUser'].includes(n));
-  assert.deepEqual(order, ['deleteDoc', 'deleteCollection', 'deleteDoc', 'deleteAuthUser']);
+  const order = sdk.calls.filter(c => (c[0] === 'api' && c[2] === 'DELETE') || c[0] === 'deleteAuthUser').map(c => c[0] === 'api' ? c[1] : c[0]);
+  assert.deepEqual(order, ['/api/v1/account', 'deleteAuthUser']);
   assert.equal(cloud.signedIn(), false);
   assert.equal(storage.getItem(HINT_KEY), null);
 });
@@ -266,7 +278,7 @@ test('deleteAccount: đăng nhập quá lâu thì từ chối TRƯỚC khi xoá 
   sdk.lastSignInMs = () => NOW - 60 * 60 * 1000;
   await cloud.init('');
   await assert.rejects(cloud.deleteAccount(), /đăng nhập lại/);
-  assert.equal(sdk.calls.filter(c => c[0].startsWith('delete')).length, 0, 'không xoá dữ liệu khi chưa xác thực lại');
+  assert.equal(sdk.calls.filter(c => c[0] === 'api' || c[0].startsWith('delete')).length, 0, 'không xoá dữ liệu khi chưa xác thực lại');
 });
 
 test('deleteAccount: không có người dùng thì báo chưa đăng nhập', async () => {
@@ -275,7 +287,7 @@ test('deleteAccount: không có người dùng thì báo chưa đăng nhập', a
 });
 
 test('mạng treo: thao tác quá thời gian chờ báo lỗi, không treo giao diện', async () => {
-  const { cloud } = make({ timeoutMs: 20, over: { getDoc: () => new Promise(() => {}) } });
+  const { cloud } = make({ timeoutMs: 20, over: { api: () => new Promise(() => {}) } });
   await assert.rejects(cloud.getProfile(UID), /Quá thời gian chờ/);
 });
 

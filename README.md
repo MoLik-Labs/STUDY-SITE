@@ -38,7 +38,7 @@ Kiểm thử trình duyệt (cần Chromium và Playwright): `tools/browser/acco
 Biến môi trường trên Worker (không đặt trong repo):
 
 - `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID` (tuỳ chọn `FIREBASE_AUTH_DOMAIN`): bật đăng nhập và đồng bộ. Thiếu thì chế độ khách.
-- Không đặt khoá bí mật của Firebase (service account, Admin SDK) vào Worker. App chỉ dùng khoá web công khai; dữ liệu được bảo vệ bởi `firestore.rules`.
+- Không đặt khoá bí mật nào vào repo hay vào trang. App chỉ dùng khoá web công khai của Firebase; dữ liệu nằm trong Cloudflare KV và Worker kiểm quyền bằng ID token.
 
 Chi tiết: `docs/FIREBASE-SETUP.md`, `docs/CLOUDFLARE.md`.
 
@@ -52,15 +52,12 @@ site/              khung site mới (nguồn của mọi trang ngoài Vật lí)
   test/            node:test (logic, giao diện, build, Worker) và máy chủ thử
 src/               mã nguồn Vật lí (build.py --physics-only) và module dùng chung
 dist/              đầu ra đã commit (CI kiểm tra khớp với nguồn)
-firestore.rules     quy tắc bảo mật Firestore (lớp bảo vệ dữ liệu thật)
 tools/browser/     kiểm thử trình duyệt
-docs/              tài liệu (DESIGN, PERFORMANCE, HANDOFF, CLOUDFLARE, FIREBASE-SETUP, COURSE-RESOURCES, REWRITE-PLAN)
+docs/              tài liệu (API, DESIGN, PERFORMANCE, CLOUDFLARE, FIREBASE-SETUP, HANDOFF, REWRITE-PLAN)
 tutorial/          web hướng dẫn GitHub (VitePress): guide/NN-*.md là nội dung, .vitepress/ là cấu hình và theme
 ```
 
 ## Ghi chú
 
-- `src/` vẫn chứa các module của app cũ. Chúng không nằm trong bản deploy; việc dọn sâu
-  nằm trong `docs/HANDOFF.md`.
-- Tài liệu có cờ `verified: false` trong `site/src/courses.js` chưa được kiểm tra bản quyền
-  và URL. Xem `docs/COURSE-RESOURCES.md`.
+- Chỉ còn Vật lí trong app. `site/src/courses.js` là danh sách rỗng; mã của 7 môn cũ còn trong lịch sử Git.
+- `src/` chứa mã Vật lí và các module dùng chung. Việc dọn sâu nằm trong `docs/HANDOFF.md`.

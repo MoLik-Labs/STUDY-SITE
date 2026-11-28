@@ -1,23 +1,27 @@
 // API v1 và máy chủ MCP của site (cùng một Worker, cùng một bộ thao tác).
+// Dữ liệu lưu trong Cloudflare KV (binding DATA). Đăng nhập bằng Firebase Auth (ID token).
 //
 // Hai cách xác thực (Authorization: Bearer ...):
-// 1. Firebase ID token (đăng nhập trên trang): có đủ mọi quyền, dữ liệu đi qua firestore.rules bằng token này.
-//    Chỉ cách này được quản lý mã kết nối (tạo, liệt kê, thu hồi).
-// 2. Mã kết nối cá nhân "sft_…": có phạm vi (scope) và hạn dùng. Chỉ lưu SHA-256 của mã trong Firestore
-//    (apiTokens/{hash}). Đọc/ghi dữ liệu bằng tài khoản dịch vụ, và uid luôn lấy từ bản ghi mã đã xác thực.
+// 1. Firebase ID token (đăng nhập trên trang): có đủ mọi quyền. Chỉ cách này được quản lý
+//    mã kết nối, hồ sơ, dữ liệu Vật lí và xoá tài khoản.
+// 2. Mã kết nối cá nhân "sft_…": có phạm vi (scope) và hạn dùng. Máy chủ chỉ giữ SHA-256 của mã
+//    (tok:{sha256}). uid lấy từ bản ghi mã, không từ yêu cầu.
 //
 // Bảo mật chung:
-// - Firebase ID token: RS256, kiểm iss/aud/exp/iat/auth_time/sub; từ chối ẩn danh và alg none/HS256.
+// - Firebase ID token: RS256 (khoá từ Google), kiểm iss/aud/exp/iat/auth_time/sub; từ chối ẩn danh
+//   và alg khác RS256.
 // - Không CORS; Cache-Control: no-store; X-Content-Type-Options: nosniff; X-Robots-Tag: noindex.
-// - Ghi có khoá lạc quan (updateTime) cho kế hoạch: xung đột trả 409, không ghi đè âm thầm.
-// - Giới hạn tốc độ theo người dùng: 120 yêu cầu/phút (bộ đếm trong từng Worker) và binding tuỳ chọn.
-// - Lỗi trả mã máy đọc được; không lộ chi tiết nội bộ.
+// - Giới hạn độ dài và định dạng mọi đầu vào; lỗi trả mã máy đọc được, không lộ chi tiết nội bộ.
+// - Ghi kế hoạch: kiểm mốc 'updated' do client gửi (base). KV không có giao dịch có điều kiện,
+//   nên kiểm tra này là best-effort: hai thiết bị ghi đúng cùng lúc vẫn có thể ghi đè nhau.
+//   Xem docs/API.md.
+// - Giới hạn tốc độ theo người dùng: 120 yêu cầu/phút (bộ đếm trong từng Worker, best-effort).
+
 import {
   addCard, addExam, addTask, cardStats, dueCards, emptyState, normalizeState,
   parseIso, removeCard, removeExam, removeTask, reviewCard, sanitizeText, toggleTask,
   upcomingExams, weeklyProgress,
 } from './logic.js';
-import { accessToken } from './google-auth.js';
 
 export const JWKS_URL = 'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
 export const ALL_SCOPES = ['plan:read', 'plan:write', 'tasks:read', 'tasks:write', 'cards:read', 'cards:write'];
@@ -27,7 +31,8 @@ export const TOKEN_DEFAULT_DAYS = 30;
 export const TOKENS_PER_USER = 10;
 export const RATE_PER_MINUTE = 120;
 export const DEFAULT_UTC_OFFSET = 420; // Việt Nam (UTC+7): múi giờ mặc định khi không gửi utc_offset
-const STATE_MAX_CHARS = 900000;        // khớp firestore.rules
+const STATE_MAX_CHARS = 900000;        // giới hạn kế hoạch (ký tự)
+const PUSH_BODY = 4 * 1024 * 1024;     // đẩy dữ liệu Vật lí theo lô
 const SMALL_BODY = 16 * 1024;
 const LARGE_BODY = 1024 * 1024;
 const MCP_BODY = 64 * 1024;
@@ -45,7 +50,6 @@ export class ApiError extends Error {
 const authError = () => new ApiError(401, 'unauthenticated', 'Token không hợp lệ hoặc đã hết hạn.');
 const invalid = msg => new ApiError(400, 'invalid', msg);
 const upstream = () => new ApiError(502, 'upstream', 'Không đọc được dữ liệu, thử lại sau.');
-const forbiddenData = () => new ApiError(403, 'forbidden', 'Không có quyền truy cập dữ liệu này.');
 
 // ---------- Xác thực Firebase ID token ----------
 
@@ -117,107 +121,118 @@ export async function verifyIdToken(token, { projectId, keys, now = Date.now(), 
   return { uid: payload.sub, email: typeof payload.email === 'string' ? payload.email : null, emailVerified: payload.email_verified === true };
 }
 
-// ---------- Firestore REST (token người dùng hoặc tài khoản dịch vụ) ----------
 
-const docName = (pid, rel) => `projects/${pid}/databases/(default)/documents/${rel}`;
-const restRoot = pid => `https://firestore.googleapis.com/v1/projects/${pid}/databases/(default)/documents`;
+// ---------- Lưu trữ KV ----------
+// Khoá trong KV:
+//   plan:{uid}      { state }                     kế hoạch học (site)
+//   profile:{uid}   { displayName, className, grade, updatedAt }
+//   keys:{uid}      { "<khoá>": { value, updatedAt } }   dữ liệu Vật lí theo khoá (một bản cho mỗi tài khoản)
+//   tok:{sha256}    { uid, name, scopes, createdAt, expiresAt }   mã kết nối (có expirationTtl)
+//   toks:{uid}      ["<sha256>", ...]              danh sách mã còn hiệu lực của người dùng
 
-async function fsGet(ctx, rel) {
-  const res = await ctx.fetchFn(`https://firestore.googleapis.com/v1/${docName(ctx.projectId, rel)}`, {
-    headers: { Authorization: 'Bearer ' + ctx.fsToken },
-  });
-  if (res.status === 404) return null;
-  if (res.status === 401 || res.status === 403) throw forbiddenData();
-  if (!res.ok) throw upstream();
-  return res.json();
+const planKey = uid => 'plan:' + uid;
+const profileKey = uid => 'profile:' + uid;
+const keysKey = uid => 'keys:' + uid;
+const tokKey = id => 'tok:' + id;
+const tokIndexKey = uid => 'toks:' + uid;
+const TOKEN_ID = /^[a-f0-9]{64}$/;
+
+function kvOf(ctx) {
+  if (!ctx.kv) throw new ApiError(503, 'not_configured', 'Dữ liệu chưa được bật trên bản này.');
+  return ctx.kv;
 }
 
-async function fsCommit(ctx, writes) {
-  const res = await ctx.fetchFn(restRoot(ctx.projectId) + ':commit', {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + ctx.fsToken, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ writes }),
-  });
-  if (res.status === 409 || res.status === 400) {
-    // Firestore trả FAILED_PRECONDITION / ALREADY_EXISTS khi tài liệu đã đổi hoặc đã có.
-    const text = await res.text().catch(() => '');
-    if (res.status === 409 || /FAILED_PRECONDITION|ALREADY_EXISTS|precondition/i.test(text)) {
-      throw new ApiError(409, 'conflict', 'Dữ liệu vừa được sửa ở nơi khác. Đọc lại rồi thử lại.');
-    }
-    throw invalid('Dữ liệu không được chấp nhận.');
-  }
-  if (res.status === 401 || res.status === 403) throw forbiddenData();
-  if (!res.ok) throw new ApiError(502, 'upstream', 'Không ghi được dữ liệu, thử lại sau.');
-}
-
-const fieldsOf = doc => {
-  const out = {};
-  for (const [k, v] of Object.entries(doc.fields || {})) if (typeof v.stringValue === 'string') out[k] = v.stringValue;
-  return out;
-};
-
-// Tài khoản dịch vụ: cần cho mã kết nối cá nhân. Thiếu secret thì trả 503, không đoán.
-async function adminCtx(ctx) {
-  if (!ctx.serviceAccount) throw new ApiError(503, 'not_configured', 'Mã kết nối chưa được bật trên bản này.');
-  let fsToken;
+async function kvGet(ctx, key) {
   try {
-    fsToken = await accessToken(ctx.serviceAccount, { fetchFn: ctx.fetchFn, now: ctx.now() });
-  } catch {
-    throw new ApiError(503, 'upstream', 'Không kết nối được dịch vụ, thử lại sau.');
+    return await kvOf(ctx).get(key, 'json');
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    throw upstream();
   }
-  return { ...ctx, fsToken };
 }
 
-// ---------- Kế hoạch (planners/{uid}) ----------
+async function kvPut(ctx, key, value, options) {
+  try {
+    await kvOf(ctx).put(key, JSON.stringify(value), options || {});
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    throw new ApiError(502, 'upstream', 'Không ghi được dữ liệu, thử lại sau.');
+  }
+}
+
+async function kvDelete(ctx, key) {
+  try {
+    await kvOf(ctx).delete(key);
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    throw new ApiError(502, 'upstream', 'Không xoá được dữ liệu, thử lại sau.');
+  }
+}
+
+// ---------- Kế hoạch (plan:{uid}) ----------
 
 async function readPlan(ctx) {
-  const doc = await fsGet(ctx, `planners/${ctx.uid}`);
-  if (!doc) return { state: emptyState(), updateTime: null, exists: false };
-  const raw = fieldsOf(doc).state;
-  let state = emptyState();
-  if (typeof raw === 'string') {
-    try { state = normalizeState(JSON.parse(raw)); } catch { state = emptyState(); }
-  }
-  return { state, updateTime: doc.updateTime || null, exists: true };
+  const rec = await kvGet(ctx, planKey(ctx.uid));
+  if (!rec || !rec.state || typeof rec.state !== 'object') return { state: emptyState(), exists: false };
+  return { state: normalizeState(rec.state), exists: true };
 }
 
-async function writePlan(ctx, state, current) {
+async function writePlan(ctx, state) {
   const serialized = JSON.stringify(state);
   if (serialized.length > STATE_MAX_CHARS) throw new ApiError(413, 'too_large', 'Dữ liệu vượt giới hạn.');
-  const precondition = current.exists ? { updateTime: current.updateTime } : { exists: false };
-  await fsCommit(ctx, [{
-    update: { name: docName(ctx.projectId, `planners/${ctx.uid}`), fields: { state: { stringValue: serialized } } },
-    updateTransforms: [{ fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME' }],
-    currentDocument: precondition,
-  }]);
+  await kvPut(ctx, planKey(ctx.uid), { state });
 }
 
-// Đọc - sửa - ghi có khoá lạc quan. mutate(state) trả về state mới (cùng tham chiếu nếu không đổi).
+// Đọc - sửa - ghi. mutate(state) trả về state mới (cùng tham chiếu nếu không đổi).
 async function mutatePlan(ctx, mutate) {
   const current = await readPlan(ctx);
   const next = mutate(current.state);
-  const stamped = { ...next, updated: new Date(ctx.now()).toISOString() };
-  await writePlan(ctx, stamped, current);
+  const stamped = { ...next, updated: ctx.nowIso() };
+  await writePlan(ctx, stamped);
   return stamped;
 }
 
-// ---------- Mã kết nối cá nhân (apiTokens/{sha256}) ----------
+// ---------- Hồ sơ (profile:{uid}) ----------
 
-async function listTokenRecords(ctx) {
-  const res = await ctx.fetchFn(restRoot(ctx.projectId) + ':runQuery', {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + ctx.fsToken, 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      structuredQuery: {
-        from: [{ collectionId: 'apiTokens' }],
-        where: { fieldFilter: { field: { fieldPath: 'uid' }, op: 'EQUAL', value: { stringValue: ctx.uid } } },
-        limit: 100,
-      },
-    }),
-  });
-  if (!res.ok) throw upstream();
-  const rows = await res.json();
-  return rows.filter(r => r.document).map(r => ({ id: r.document.name.split('/').pop(), ...fieldsOf(r.document) }));
+const PROFILE_FIELDS = { displayName: 60, className: 40, grade: 40 };
+
+function profileView(rec) {
+  const r = rec || {};
+  const out = {};
+  for (const f of Object.keys(PROFILE_FIELDS)) out[f] = typeof r[f] === 'string' ? r[f] : '';
+  return out;
+}
+
+// ---------- Dữ liệu Vật lí theo khoá (keys:{uid}) ----------
+
+const KEY_NAME = /^[A-Za-z0-9_-]{1,40}$/;
+const KEY_VALUE_MAX = 900000;          // ký tự, mỗi khoá
+const KEYS_TOTAL_MAX = 8 * 1024 * 1024; // bytes, toàn bộ dữ liệu Vật lí của một tài khoản
+const KEYS_PER_USER = 300;
+const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/;
+
+// ---------- Mã kết nối (tok:{sha256}, toks:{uid}) ----------
+
+async function readTokenIndex(ctx) {
+  const idx = await kvGet(ctx, tokIndexKey(ctx.uid));
+  return Array.isArray(idx) ? idx.filter(id => TOKEN_ID.test(id)) : [];
+}
+
+async function writeTokenIndex(ctx, ids) {
+  if (ids.length) await kvPut(ctx, tokIndexKey(ctx.uid), ids);
+  else await kvDelete(ctx, tokIndexKey(ctx.uid));
+}
+
+// Các mã còn hạn của người này. Mã hết hạn hoặc không còn bản ghi thì bị loại khỏi danh sách.
+async function listLiveTokens(ctx) {
+  const ids = await readTokenIndex(ctx);
+  const recs = await Promise.all(ids.map(async id => {
+    const r = await kvGet(ctx, tokKey(id));
+    return r && r.uid === ctx.uid && r.expiresAt > ctx.nowIso() ? { id, ...r } : null;
+  }));
+  const live = recs.filter(Boolean);
+  if (live.length !== ids.length) await writeTokenIndex(ctx, live.map(r => r.id));
+  return live;
 }
 
 const tokenView = r => ({
@@ -258,7 +273,7 @@ const OPS = {
       throw new ApiError(409, 'conflict', 'Dữ liệu trên máy chủ mới hơn. Đọc lại rồi thử lại.');
     }
     const stamped = { ...incoming, updated: new Date(ctx.now()).toISOString() };
-    await writePlan(ctx, stamped, current);
+    await writePlan(ctx, stamped);
     return { state: stamped };
   },
 
@@ -349,9 +364,8 @@ const OPS = {
   },
 
   async listTokens(ctx) {
-    const admin = await adminCtx(ctx);
-    const rows = await listTokenRecords(admin);
-    return { tokens: rows.filter(r => r.expiresAt > ctx.nowIso()).map(tokenView) };
+    const rows = await listLiveTokens(ctx);
+    return { tokens: rows.map(tokenView) };
   },
 
   async createToken(ctx, body) {
@@ -365,9 +379,7 @@ const OPS = {
     if (!Number.isInteger(days) || days < 1 || days > TOKEN_MAX_DAYS) {
       throw invalid(`Số ngày phải từ 1 đến ${TOKEN_MAX_DAYS}.`);
     }
-    const admin = await adminCtx(ctx);
-    const existing = await listTokenRecords(admin);
-    const live = existing.filter(r => r.expiresAt > ctx.nowIso());
+    const live = await listLiveTokens(ctx);
     if (live.length >= TOKENS_PER_USER) {
       throw new ApiError(409, 'limit', `Tối đa ${TOKENS_PER_USER} mã kết nối. Xoá bớt mã cũ trước.`);
     }
@@ -375,56 +387,115 @@ const OPS = {
     const id = await sha256Hex(secret);
     const createdAt = ctx.nowIso();
     const expiresAt = new Date(ctx.now() + days * 86400000).toISOString();
-    await fsCommit(admin, [{
-      update: {
-        name: docName(ctx.projectId, `apiTokens/${id}`),
-        fields: {
-          uid: { stringValue: ctx.uid },
-          name: { stringValue: name },
-          scopes: { stringValue: scopes.join(' ') },
-          createdAt: { stringValue: createdAt },
-          expiresAt: { stringValue: expiresAt },
-        },
-      },
-      currentDocument: { exists: false },
-    }]);
+    const record = { uid: ctx.uid, name, scopes: scopes.join(' '), createdAt, expiresAt };
+    // expirationTtl: KV tự xoá bản ghi khi hết hạn (tối thiểu 60 giây).
+    await kvPut(ctx, tokKey(id), record, { expirationTtl: Math.max(60, days * 86400) });
+    await writeTokenIndex(ctx, [...live.map(r => r.id), id]);
     // Mã chỉ hiện đúng một lần. Máy chủ chỉ giữ SHA-256 của nó.
-    return { token: secret, ...tokenView({ id, name, scopes: scopes.join(' '), createdAt, expiresAt }) };
+    return { token: secret, ...tokenView({ id, ...record }) };
   },
 
   async revokeToken(ctx, id) {
-    if (!/^[a-f0-9]{64}$/.test(id)) throw new ApiError(404, 'not_found', 'Không tìm thấy mã này.');
-    const admin = await adminCtx(ctx);
-    const doc = await fsGet(admin, `apiTokens/${id}`);
+    if (!TOKEN_ID.test(id)) throw new ApiError(404, 'not_found', 'Không tìm thấy mã này.');
+    const rec = await kvGet(ctx, tokKey(id));
     // Không phải của người này: trả 404 như không tồn tại, để không lộ mã của người khác.
-    if (!doc || fieldsOf(doc).uid !== ctx.uid) throw new ApiError(404, 'not_found', 'Không tìm thấy mã này.');
-    await fsCommit(admin, [{ delete: docName(ctx.projectId, `apiTokens/${id}`) }]);
+    if (!rec || rec.uid !== ctx.uid) throw new ApiError(404, 'not_found', 'Không tìm thấy mã này.');
+    await kvDelete(ctx, tokKey(id));
+    const ids = await readTokenIndex(ctx);
+    await writeTokenIndex(ctx, ids.filter(x => x !== id));
+    return null;
+  },
+
+  // ---------- Hồ sơ, dữ liệu Vật lí, xoá tài khoản (chỉ đăng nhập trên trang) ----------
+
+  async getProfile(ctx) {
+    return { profile: profileView(await kvGet(ctx, profileKey(ctx.uid))) };
+  },
+
+  async putProfile(ctx, body) {
+    const cur = profileView(await kvGet(ctx, profileKey(ctx.uid)));
+    const next = { ...cur };
+    for (const [field, max] of Object.entries(PROFILE_FIELDS)) {
+      if (body[field] === undefined) continue;
+      if (typeof body[field] !== 'string') throw invalid(`${field} phải là chuỗi.`);
+      next[field] = sanitizeText(body[field], max);
+    }
+    const stored = { ...next, updatedAt: ctx.nowIso() };
+    await kvPut(ctx, profileKey(ctx.uid), stored);
+    return { profile: profileView(stored) };
+  },
+
+  async listKeys(ctx, since) {
+    const all = (await kvGet(ctx, keysKey(ctx.uid))) || {};
+    const keys = Object.entries(all)
+      .filter(([, r]) => !since || r.updatedAt > since)
+      .map(([key, r]) => ({ key, value: r.value, updatedAt: r.updatedAt }));
+    return { keys, serverTime: ctx.nowIso() };
+  },
+
+  async putKeys(ctx, body) {
+    const items = body.items;
+    if (!Array.isArray(items) || items.length > 200) throw invalid('items phải là danh sách tối đa 200 mục.');
+    for (const it of items) {
+      if (!it || typeof it !== 'object' || typeof it.key !== 'string' || !KEY_NAME.test(it.key)) {
+        throw invalid('Tên khoá không hợp lệ.');
+      }
+      if (typeof it.value !== 'string' || it.value.length > KEY_VALUE_MAX) {
+        throw new ApiError(413, 'too_large', 'Một mục quá lớn để đồng bộ.');
+      }
+    }
+    const all = (await kvGet(ctx, keysKey(ctx.uid))) || {};
+    const stamp = ctx.nowIso();
+    for (const it of items) all[it.key] = { value: it.value, updatedAt: stamp };
+    if (Object.keys(all).length > KEYS_PER_USER) throw new ApiError(413, 'too_large', 'Quá nhiều mục dữ liệu.');
+    if (JSON.stringify(all).length > KEYS_TOTAL_MAX) throw new ApiError(413, 'too_large', 'Dữ liệu vượt giới hạn.');
+    await kvPut(ctx, keysKey(ctx.uid), all);
+    return { updatedAt: stamp, keys: items.map(it => it.key) };
+  },
+
+  async deleteKeys(ctx) {
+    await kvDelete(ctx, keysKey(ctx.uid));
+    return null;
+  },
+
+  async deletePlan(ctx) {
+    await kvDelete(ctx, planKey(ctx.uid));
+    return null;
+  },
+
+  // Xoá toàn bộ dữ liệu của người này trên máy chủ. Việc xoá tài khoản Firebase do trình duyệt làm sau.
+  async deleteAccount(ctx) {
+    const ids = await readTokenIndex(ctx);
+    for (const id of ids) {
+      const rec = await kvGet(ctx, tokKey(id));
+      if (rec && rec.uid === ctx.uid) await kvDelete(ctx, tokKey(id));
+    }
+    await kvDelete(ctx, tokIndexKey(ctx.uid));
+    await kvDelete(ctx, planKey(ctx.uid));
+    await kvDelete(ctx, keysKey(ctx.uid));
+    await kvDelete(ctx, profileKey(ctx.uid));
     return null;
   },
 };
 
+
 // ---------- Xác thực chung ----------
 
-async function authenticate(request, { projectId, fetchFn, keys, nowValue, serviceAccount }) {
+async function authenticate(request, { projectId, fetchFn, keys, nowValue, kv }) {
   const m = /^Bearer ([A-Za-z0-9._-]{1,4096})$/.exec(request.headers.get('Authorization') || '');
   if (!m) throw authError();
   const token = m[1];
 
   if (token.startsWith(TOKEN_PREFIX)) {
-    if (!serviceAccount) throw new ApiError(503, 'not_configured', 'Mã kết nối chưa được bật trên bản này.');
     const hash = await sha256Hex(token);
-    const ctx = { projectId, fetchFn, now: () => nowValue, serviceAccount };
-    const admin = await adminCtx(ctx);
-    const doc = await fsGet(admin, `apiTokens/${hash}`);
-    if (!doc) throw authError();
-    const f = fieldsOf(doc);
-    if (!f.uid || !(f.expiresAt > new Date(nowValue).toISOString())) throw authError();
-    const scopes = (f.scopes || '').split(' ').filter(s => ALL_SCOPES.includes(s));
-    return { kind: 'personal', uid: f.uid, email: null, emailVerified: false, scopes, fsToken: admin.fsToken };
+    const rec = await kvGet({ kv }, tokKey(hash));
+    if (!rec || !rec.uid || !(rec.expiresAt > new Date(nowValue).toISOString())) throw authError();
+    const scopes = (rec.scopes || '').split(' ').filter(s => ALL_SCOPES.includes(s));
+    return { kind: 'personal', uid: rec.uid, email: null, emailVerified: false, scopes };
   }
 
   const user = await verifyIdToken(token, { projectId, keys: keys || await fetchJwks(fetchFn, nowValue), now: nowValue });
-  return { kind: 'id', uid: user.uid, email: user.email, emailVerified: user.emailVerified, scopes: ALL_SCOPES, fsToken: token };
+  return { kind: 'id', uid: user.uid, email: user.email, emailVerified: user.emailVerified, scopes: ALL_SCOPES };
 }
 
 const rateBuckets = new Map();
@@ -501,6 +572,13 @@ export function todayFor(url, now) {
 // ---------- Định tuyến REST ----------
 
 const ID = '([A-Za-z0-9_-]{1,80})';
+
+// since (ISO) cho việc lấy dữ liệu đã đổi. Trống nghĩa là lấy tất cả.
+function sinceOf(url) {
+  const s = url.searchParams.get('since') || '';
+  if (s && !ISO.test(s)) throw invalid('since phải có dạng ISO, ví dụ 2026-01-01T00:00:00.000Z.');
+  return s;
+}
 const ROUTES = [
   { method: 'GET', re: /^\/api\/v1\/me$/, run: ctx => OPS.me(ctx) },
   { method: 'GET', re: /^\/api\/v1\/plan$/, scope: 'plan:read', run: ctx => OPS.getPlan(ctx) },
@@ -527,6 +605,14 @@ const ROUTES = [
   { method: 'GET', re: /^\/api\/v1\/tokens$/, idOnly: true, run: ctx => OPS.listTokens(ctx) },
   { method: 'POST', re: /^\/api\/v1\/tokens$/, idOnly: true, body: SMALL_BODY, status: 201, run: (ctx, b) => OPS.createToken(ctx, b) },
   { method: 'DELETE', re: new RegExp(`^/api/v1/tokens/${ID}$`), idOnly: true, run: (ctx, _b, _u, id) => OPS.revokeToken(ctx, id) },
+  // Hồ sơ, dữ liệu Vật lí và xoá tài khoản: chỉ đăng nhập trên trang.
+  { method: 'GET', re: /^\/api\/v1\/profile$/, idOnly: true, run: ctx => OPS.getProfile(ctx) },
+  { method: 'PUT', re: /^\/api\/v1\/profile$/, idOnly: true, body: SMALL_BODY, run: (ctx, b) => OPS.putProfile(ctx, b) },
+  { method: 'GET', re: /^\/api\/v1\/keys$/, idOnly: true, run: (ctx, _b, url) => OPS.listKeys(ctx, sinceOf(url)) },
+  { method: 'PUT', re: /^\/api\/v1\/keys$/, idOnly: true, body: PUSH_BODY, run: (ctx, b) => OPS.putKeys(ctx, b) },
+  { method: 'DELETE', re: /^\/api\/v1\/keys$/, idOnly: true, run: ctx => OPS.deleteKeys(ctx) },
+  { method: 'DELETE', re: /^\/api\/v1\/plan$/, idOnly: true, run: ctx => OPS.deletePlan(ctx) },
+  { method: 'DELETE', re: /^\/api\/v1\/account$/, idOnly: true, run: ctx => OPS.deleteAccount(ctx) },
 ];
 
 // ---------- Máy chủ MCP (Streamable HTTP, JSON-RPC 2.0) ----------
@@ -682,14 +768,15 @@ async function handleMcp(request, ctx) {
 
 export async function handleApi(request, opts = {}) {
   const {
-    projectId, fetchFn = fetch, keys, now: nowValue = Date.now(), newId,
-    serviceAccount = null, rateLimitPerMinute = RATE_PER_MINUTE,
+    projectId, kv = null, fetchFn = fetch, keys, now: nowValue = Date.now(), newId,
+    rateLimitPerMinute = RATE_PER_MINUTE,
   } = opts;
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '') || '/';
   try {
     if (!path.startsWith('/api/')) throw new ApiError(404, 'not_found', 'Không tìm thấy.');
     if (!projectId) throw new ApiError(503, 'not_configured', 'API chưa được bật trên bản này.');
+    if (!kv && path !== '/api/v1/me') throw new ApiError(503, 'not_configured', 'Dữ liệu chưa được bật trên bản này.');
 
     const isMcp = path === '/api/v1/mcp';
     let route = null;
@@ -707,11 +794,11 @@ export async function handleApi(request, opts = {}) {
       }
     }
 
-    const principal = await authenticate(request, { projectId, fetchFn, keys, nowValue, serviceAccount });
+    const principal = await authenticate(request, { projectId, fetchFn, keys, nowValue, kv });
     rateLimit(principal.uid, rateLimitPerMinute, nowValue);
 
     const ctx = {
-      projectId, fetchFn, serviceAccount,
+      projectId, kv,
       now: () => nowValue,
       nowIso: () => new Date(nowValue).toISOString(),
       uid: principal.uid,
@@ -719,7 +806,6 @@ export async function handleApi(request, opts = {}) {
       emailVerified: principal.emailVerified,
       kind: principal.kind,
       scopes: principal.scopes,
-      fsToken: principal.fsToken,
       newId: prefix => (newId ? newId(prefix) : prefix + '_' + crypto.randomUUID().replace(/-/g, '').slice(0, 16)),
     };
 
@@ -732,7 +818,8 @@ export async function handleApi(request, opts = {}) {
       throw new ApiError(403, 'scope', 'Mã kết nối này không có quyền cho thao tác này.');
     }
     let body = null;
-    if (route.method === 'PUT' || route.method === 'POST') body = await readJson(request, route.body || SMALL_BODY);
+    // Chỉ đọc thân khi route khai báo kích thước tối đa (các lệnh như bật/tắt việc không có thân).
+    if (route.body) body = await readJson(request, route.body);
     const id = (path.match(new RegExp(`^/api/v1/(?:tasks|cards|exams|tokens)/${ID}`)) || [])[1] || null;
     const out = await route.run(ctx, body, url, id);
     if (out === null) return new Response(null, { status: 204, headers: NO_STORE });

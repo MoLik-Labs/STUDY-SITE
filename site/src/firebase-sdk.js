@@ -1,7 +1,7 @@
-// Lớp mỏng quanh Firebase SDK (modular). Chỉ file này import 'firebase/*'.
-// Được tải lười: khách không bao giờ tải file này. cloud.js nhận đối tượng trả về qua tham số `sdk`.
-// Cấu hình (apiKey, authDomain, projectId, appId) là khoá CÔNG KHAI của web app, không phải bí mật;
-// bảo vệ dữ liệu nằm ở firestore.rules, không nằm ở khoá này.
+// Lớp mỏng quanh Firebase Auth (modular) và lời gọi API. Chỉ file này import 'firebase/*'.
+// Được tải lười: khách không bao giờ tải file này. cloud.js và account.js nhận đối tượng này qua `sdk`.
+// Cấu hình (apiKey, authDomain, projectId, appId) là khoá CÔNG KHAI của web app, không phải bí mật.
+// Dữ liệu nằm ở máy chủ (Cloudflare KV); mọi yêu cầu mang ID token của Firebase và Worker kiểm tra.
 import { initializeApp } from 'firebase/app';
 import { initializeAppCheck, ReCaptchaV3Provider } from 'firebase/app-check';
 import {
@@ -10,15 +10,32 @@ import {
   isSignInWithEmailLink, signInWithEmailLink, onAuthStateChanged, signOut, deleteUser,
   createUserWithEmailAndPassword, signInWithEmailAndPassword, sendPasswordResetEmail, sendEmailVerification,
 } from 'firebase/auth';
-import {
-  getFirestore, doc, getDoc, setDoc, deleteDoc, collection, getDocs, writeBatch, query, where, orderBy,
-  serverTimestamp, Timestamp,
-} from 'firebase/firestore/lite';
 
 import { friendlyError } from './cloud.js';
 export { friendlyError };
 
-const BATCH = 400; // writeBatch tối đa 500 thao tác; để dư
+// Lỗi từ máy chủ đã là câu tiếng Việt (trường message). Mang theo mã để lớp trên quyết định.
+async function apiCall(path, opts, token) {
+  const headers = { Accept: 'application/json', Authorization: 'Bearer ' + token };
+  if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+  const res = await fetch(path, {
+    method: opts.method || 'GET',
+    headers,
+    body: opts.body === undefined ? undefined : JSON.stringify(opts.body),
+    cache: 'no-store',
+    credentials: 'omit',
+  });
+  if (res.status === 204) return null;
+  let data = null;
+  try { data = await res.json(); } catch { /* không phải JSON */ }
+  if (!res.ok) {
+    const e = data && data.error ? data.error : {};
+    const code = e.code === 'conflict' ? 'conflict' : (res.status === 429 ? 'rate-limited' : 'server-' + res.status);
+    const msg = e.message || 'Có lỗi khi kết nối. Thử lại sau.';
+    throw Object.assign(new Error(msg), { code, status: res.status, friendly: msg });
+  }
+  return data;
+}
 
 export function createSdk(config) {
   const app = initializeApp({
@@ -27,9 +44,8 @@ export function createSdk(config) {
     projectId: config.projectId,
     appId: config.appId,
   });
-  // App Check (reCAPTCHA v3, miễn phí): gắn token vào mọi yêu cầu tới Auth và Firestore để chặn
-  // client giả dùng khoá công khai. Chỉ bật khi có khoá site key. Lỗi khởi tạo KHÔNG được làm
-  // hỏng đăng nhập: app vẫn chạy, chỉ thiếu token. Bật "Enforce" là việc của chủ dự án (xem FIREBASE-SETUP).
+  // App Check (reCAPTCHA v3, miễn phí): gắn token vào yêu cầu tới Auth để chặn client giả dùng khoá
+  // công khai. Chỉ bật khi có khoá site key. Lỗi khởi tạo KHÔNG được làm hỏng đăng nhập.
   if (config.appCheckKey) {
     try {
       initializeAppCheck(app, { provider: new ReCaptchaV3Provider(config.appCheckKey), isTokenAutoRefreshEnabled: true });
@@ -42,18 +58,7 @@ export function createSdk(config) {
     popupRedirectResolver: browserPopupRedirectResolver,
   });
   auth.languageCode = 'vi'; // email xác nhận và trang đặt lại mật khẩu của Firebase bằng tiếng Việt
-  const db = getFirestore(app);
   const userOf = u => (u ? { uid: u.uid, email: u.email || '', lastSignInMs: Date.parse(u.metadata && u.metadata.lastSignInTime) || 0 } : null);
-
-  async function deleteDocs(path) {
-    const snap = await getDocs(collection(db, path));
-    const refs = snap.docs.map(d => d.ref);
-    for (let i = 0; i < refs.length; i += BATCH) {
-      const batch = writeBatch(db);
-      refs.slice(i, i + BATCH).forEach(r => batch.delete(r));
-      await batch.commit();
-    }
-  }
 
   return {
     onUser(cb) {
@@ -101,46 +106,12 @@ export function createSdk(config) {
     async deleteAuthUser() {
       if (auth.currentUser) await deleteUser(auth.currentUser);
     },
-    // updatedAt do máy chủ ghi (Timestamp) được trả về dạng chuỗi ISO, như listDocs.
-    async getDoc(path) {
-      const snap = await getDoc(doc(db, path));
-      if (!snap.exists()) return null;
-      const data = snap.data();
-      if (data.updatedAt && typeof data.updatedAt.toDate === 'function') {
-        data.updatedAt = data.updatedAt.toDate().toISOString();
-      }
-      return data;
+    // Gọi API của Worker với ID token hiện tại. Trả về JSON (hoặc null với 204).
+    async api(path, opts = {}) {
+      if (!auth.currentUser) throw Object.assign(new Error('Chưa đăng nhập.'), { code: 'unauthenticated' });
+      const token = await auth.currentUser.getIdToken();
+      return apiCall(path, opts, token);
     },
-    setDoc(path, data, opts) {
-      return setDoc(doc(db, path), data, opts || {});
-    },
-    deleteDoc: path => deleteDoc(doc(db, path)),
-    deleteCollection: deleteDocs,
     friendly: friendlyError,
-    // Dấu thời gian do MÁY CHỦ ghi (không dựa vào đồng hồ từng máy: máy lệch giờ sẽ làm mất thay đổi).
-    serverNow: () => serverTimestamp(),
-    // Các tài liệu trong một thư mục (ví dụ users/{uid}/keys). since (ISO): chỉ lấy tài liệu có updatedAt > since.
-    // updatedAt trả về dưới dạng chuỗi ISO để phía trên không phải biết về Timestamp.
-    async listDocs(path, since) {
-      const ref = collection(db, path);
-      const q = since
-        ? query(ref, where('updatedAt', '>', Timestamp.fromDate(new Date(since))), orderBy('updatedAt'))
-        : ref;
-      const snap = await getDocs(q);
-      return snap.docs.map(d => {
-        const data = d.data();
-        const ts = data.updatedAt;
-        const iso = ts && typeof ts.toDate === 'function' ? ts.toDate().toISOString() : (typeof ts === 'string' ? ts : '');
-        return { id: d.id, data: { ...data, updatedAt: iso } };
-      });
-    },
-    // Ghi nhiều tài liệu trong một lô (tối đa BATCH mỗi lô).
-    async setDocs(items) {
-      for (let i = 0; i < items.length; i += BATCH) {
-        const batch = writeBatch(db);
-        items.slice(i, i + BATCH).forEach(it => batch.set(doc(db, it.path), it.data, { merge: true }));
-        await batch.commit();
-      }
-    },
   };
 }

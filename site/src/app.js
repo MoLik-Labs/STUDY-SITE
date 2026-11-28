@@ -1,6 +1,5 @@
-// Giao diện: lịch tuần (trang chủ), trang môn học có sẵn, trang môn tự tạo (#/c/<id>).
+// Giao diện: lịch tuần (trang chủ), môn tự tạo (#/c/<id>), kỳ thi, thẻ ghi nhớ, tiến độ.
 // Toàn bộ DOM được dựng bằng h() với textContent, nên dữ liệu người dùng không bao giờ được hiểu là HTML.
-import { COURSES, COURSE_BY_SLUG } from './courses.js';
 import * as L from './logic.js';
 import { backupForSync, clearStorage, getBase, getOwner, loadState, saveState, setBase, setOwner } from './store.js';
 import { decideSync } from './cloud.js';
@@ -103,18 +102,14 @@ export function mountApp(root, { storage, page, win = globalThis, now = () => ne
   }
 
   function courseName(key) {
-    if (!key) return '';
-    if (key.startsWith('c:')) {
-      const c = L.findCustom(state, key.slice(2));
-      return c ? c.name : '';
-    }
-    return COURSE_BY_SLUG[key] ? COURSE_BY_SLUG[key].name : '';
+    if (!key || !key.startsWith('c:')) return '';
+    const c = L.findCustom(state, key.slice(2));
+    return c ? c.name : '';
   }
 
   function courseOptions() {
     return [
       h('option', { value: '' }, 'Không gắn môn'),
-      ...COURSES.map(c => h('option', { value: c.slug }, c.name)),
       ...state.custom.map(c => h('option', { value: 'c:' + c.id }, c.name + ' (tự tạo)')),
     ];
   }
@@ -184,13 +179,6 @@ export function mountApp(root, { storage, page, win = globalThis, now = () => ne
   // ---------- Cột bên: môn của tôi ----------
 
   function sidebar() {
-    const builtIn = COURSES.map(c => {
-      const pr = L.progressOf(c.resources.map(r => r.id), state.progress[c.slug]);
-      return h('li', { class: 'course-card', 'data-color': c.color },
-        h('a', { href: '/' + c.slug + '/' }, h('span', { class: 'course-name' }, c.name)),
-        bar(pr.percent, 'Tiến độ ' + c.name),
-        h('span', { class: 'meta' }, `${pr.done}/${pr.total} tài liệu`));
-    });
     const custom = state.custom.map(c => {
       const pr = L.progressOf(c.items.map(i => i.id), Object.fromEntries(c.items.filter(i => i.done).map(i => [i.id, true])));
       return h('li', { class: 'course-card', 'data-color': c.color },
@@ -214,11 +202,10 @@ export function mountApp(root, { storage, page, win = globalThis, now = () => ne
       h('label', {}, 'Màu', colorSelect(null)),
       h('button', { type: 'submit' }, 'Tạo môn'));
     return h('aside', { class: 'side', 'aria-label': 'Môn học' },
-      h('h2', {}, 'Môn của tôi'),
-      h('ul', { class: 'course-list' }, builtIn),
+      h('h2', {}, 'Vật lí'),
       h('div', { class: 'course-card physics' },
-        h('a', { href: '/physic/' }, h('span', { class: 'course-name' }, 'Vật lí')),
-        h('span', { class: 'meta' }, 'Phần riêng')),
+        h('a', { href: '/physic/' }, h('span', { class: 'course-name' }, 'Mở Vật lí')),
+        h('span', { class: 'meta' }, 'Lý thuyết, bài tập và mô phỏng')),
       custom.length ? h('h2', { class: 'sub' }, 'Môn tự tạo') : null,
       custom.length ? h('ul', { class: 'course-list' }, custom) : null,
       create);
@@ -226,7 +213,7 @@ export function mountApp(root, { storage, page, win = globalThis, now = () => ne
 
   // Gợi ý học hôm nay: việc đến hạn trước, rồi môn có tiến độ thấp nhất.
   function todayPanel() {
-    const g = L.suggestToday(state, COURSES, L.isoOf(now()));
+    const g = L.suggestToday(state, L.isoOf(now()));
     const facts = [];
     if (g.overdue.length) facts.push(h('li', { class: 'warn' }, `${g.overdue.length} việc quá hạn`));
     if (g.dueToday.length) facts.push(h('li', {}, `${g.dueToday.length} việc đến hạn hôm nay`));
@@ -234,7 +221,7 @@ export function mountApp(root, { storage, page, win = globalThis, now = () => ne
       ? h('a', { class: 'focus', href: g.focus.href },
         h('span', { class: 'focus-t' }, g.focus.next || g.focus.name),
         h('span', { class: 'meta' }, `Nên học tiếp · ${g.focus.name} · ${g.focus.percent}%`))
-      : h('p', { class: 'focus-done' }, 'Đã học hết các tài liệu có sẵn. Thêm môn hoặc mục mới để tiếp tục.');
+      : h('p', { class: 'focus-done' }, 'Chưa có mục nào để gợi ý. Mở Vật lí để học, hoặc thêm mục vào môn tự tạo.');
     return h('section', { class: 'today', 'aria-label': 'Hôm nay' },
       h('h2', {}, 'Hôm nay'),
       facts.length ? h('ul', { class: 'today-list' }, facts) : h('p', { class: 'meta' }, 'Không có việc đến hạn.'),
@@ -410,44 +397,6 @@ export function mountApp(root, { storage, page, win = globalThis, now = () => ne
   }
 
   // ---------- Trang môn có sẵn ----------
-
-  function courseView(course) {
-    const done = state.progress[course.slug] || {};
-    const pr = L.progressOf(course.resources.map(r => r.id), done);
-    const kinds = [];
-    for (const r of course.resources) {
-      const group = kinds.find(g => g.kind === r.kind);
-      if (group) group.items.push(r); else kinds.push({ kind: r.kind, items: [r] });
-    }
-    const resourceRow = r => {
-      const box = h('input', { type: 'checkbox', onchange: e => commit(L.setResourceDone(state, course.slug, r.id, e.currentTarget.checked)) });
-      box.checked = done[r.id] === true;
-      return h('li', { class: 'res' + (box.checked ? ' is-done' : '') },
-        h('label', { class: 'res-main' }, box,
-          h('span', {},
-            h('a', { href: r.url, target: '_blank', rel: 'noopener noreferrer' }, r.title),
-            h('span', { class: 'res-note' }, r.note))),
-        h('span', { class: 'res-meta' },
-          h('span', {}, r.cost),
-          h('span', { class: r.verified ? 'badge ok' : 'badge' }, r.verified ? 'Đã mở trang kiểm tra' : 'Chưa mở trang kiểm tra')));
-    };
-    const noteArea = h('textarea', {
-      id: 'course-note', rows: 6, maxlength: 5000, 'aria-label': 'Ghi chú cho môn ' + course.name,
-      placeholder: 'Ghi chú của bạn: tiến độ, câu hỏi, từ mới...',
-      oninput: e => { persist(L.setNote(state, course.slug, e.currentTarget.value)); },
-    });
-    noteArea.value = state.notes[course.slug] || '';
-    return h('article', { class: 'course', 'data-color': course.color },
-      h('p', { class: 'crumb' }, h('a', { href: '/' }, '← Lịch tuần')),
-      h('header', { class: 'course-head' }, h('h1', {}, course.name), h('p', { class: 'lead' }, course.summary)),
-      h('div', { class: 'course-progress' }, bar(pr.percent, 'Tiến độ môn'), h('span', { class: 'meta' }, `${pr.done}/${pr.total} tài liệu đã học`)),
-      alertBox(),
-      h('div', { class: 'kinds' }, kinds.map(g => h('section', { class: 'kind' }, h('h2', {}, g.kind), h('ul', { class: 'res-list' }, g.items.map(resourceRow))))),
-      h('section', { class: 'notes' }, h('h2', {}, 'Ghi chú'), noteArea),
-      h('p', { class: 'fine' }, 'Tài liệu thuộc về tác giả và nhà xuất bản. Trang này chỉ liệt kê và liên kết tới nguồn gốc.'));
-  }
-
-  // ---------- Trang môn tự tạo ----------
 
   function customView(id) {
     const c = L.findCustom(state, id);
@@ -739,9 +688,9 @@ export function mountApp(root, { storage, page, win = globalThis, now = () => ne
       h('header', { class: 'course-head' }, h('h1', {}, 'Quyền riêng tư'),
         h('p', { class: 'lead' }, 'Trang này nói rõ dữ liệu nào được lưu, lưu ở đâu, và cách xoá.')),
       item('Chế độ khách', 'Mọi thứ bạn nhập (việc cần làm, môn tự tạo, tiến độ, ghi chú) chỉ nằm trong trình duyệt trên máy này. Không gửi đi đâu.'),
-      item('Khi đăng nhập', 'Chúng tôi lưu email để đăng nhập và gửi liên kết. Tên hiển thị và lớp là tuỳ chọn. Kế hoạch học được lưu thành một tài liệu trên Firebase Firestore. Quy tắc bảo mật chỉ cho tài khoản của bạn đọc và ghi dữ liệu đó.'),
+      item('Khi đăng nhập', 'Chúng tôi lưu email để đăng nhập và gửi liên kết. Tên hiển thị và lớp là tuỳ chọn. Kế hoạch học và dữ liệu Vật lí được lưu trên máy chủ của trang, gắn với tài khoản của bạn. Chỉ chính tài khoản đó đọc và ghi được.'),
       item('Đăng nhập bằng Google', 'Google xác thực bạn. Chúng tôi chỉ nhận email và tên hiển thị do Google cung cấp.'),
-      item('Nhà cung cấp', 'Cloudflare phục vụ trang. Google Firebase lưu tài khoản và dữ liệu đã đồng bộ. Không có quảng cáo và không có theo dõi bên thứ ba.'),
+      item('Nhà cung cấp', 'Cloudflare phục vụ trang. Google Firebase giữ tài khoản đăng nhập; Cloudflare lưu dữ liệu đã đồng bộ. Không có quảng cáo và không có theo dõi bên thứ ba.'),
       item('Xoá dữ liệu', 'Trong Tài khoản, "Xoá dữ liệu học" xoá trên máy và trên đám mây, giữ tài khoản. "Xoá tài khoản" xoá dữ liệu trên đám mây trước, rồi xoá tài khoản. Thao tác này cần bạn vừa đăng nhập (trong vòng vài phút).'),
       item('Đăng xuất', 'Đăng xuất không xoá dữ liệu trên máy. Dữ liệu trên đám mây vẫn được giữ cho lần đăng nhập sau. Nếu đăng nhập bằng tài khoản khác trên cùng máy, dữ liệu của tài khoản trước không được đẩy lên tài khoản mới; bản đó vẫn nằm trong bộ nhớ trình duyệt đến khi bạn xoá dữ liệu học.'));
   }
@@ -758,8 +707,6 @@ export function mountApp(root, { storage, page, win = globalThis, now = () => ne
       const m = CUSTOM_HASH.exec(hash);
       if (hash !== REVIEW_HASH) review = null; // phiên ôn chỉ sống trong lúc ở trang Ôn tập
       body = m ? customView(m[1]) : hash === REVIEW_HASH ? reviewView() : plannerView();
-    } else if (kind === 'course' && COURSE_BY_SLUG[slug]) {
-      body = courseView(COURSE_BY_SLUG[slug]);
     } else if (kind === 'physics') {
       body = physicsView();
     } else if (kind === 'account') {
@@ -794,10 +741,12 @@ export function mountApp(root, { storage, page, win = globalThis, now = () => ne
     try {
       const snapshot = state;
       const uid = cloud.userId();
-      adoptPushed(uid, snapshot, await cloud.pushPlan(uid, snapshot));
+      adoptPushed(uid, snapshot, await cloud.pushPlan(uid, snapshot, getBase(storage, uid)));
       setOwner(storage, uid);
       setSync('ok');
     } catch (e) {
+      // Máy chủ mới hơn: đọc lại rồi quyết định kéo hoặc đẩy, không để lỗi treo.
+      if (e.code === 'conflict') return syncNow();
       setSync('error', e.message);
     }
   }
@@ -830,7 +779,7 @@ export function mountApp(root, { storage, page, win = globalThis, now = () => ne
       if (action === 'pull') applyRemote(remote, uid);
       else if (action === 'push') {
         const snapshot = state;
-        adoptPushed(uid, snapshot, await cloud.pushPlan(uid, snapshot));
+        adoptPushed(uid, snapshot, await cloud.pushPlan(uid, snapshot, getBase(storage, uid)));
       } else if (remote && remote.updated_at) setBase(storage, uid, remote.updated_at);
       setOwner(storage, uid);
       setSync('ok');

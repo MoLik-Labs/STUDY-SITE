@@ -5,6 +5,17 @@ Mọi thay đổi lớn đều có kiểm thử: `npm test` (check tĩnh + CSP +
 
 ## [Chưa phát hành]
 
+- **Chỉ còn Vật lí.** Gỡ 7 môn khác khỏi app (trang môn, gợi ý môn, tài liệu). Mã cũ còn trong lịch sử Git.
+  Cột bên ưu tiên mục Vật lí; "Môn tự tạo" vẫn có.
+- **Dữ liệu chuyển sang Cloudflare KV**, không còn Firestore và tài khoản dịch vụ. Firebase chỉ còn Auth
+  (đăng nhập bằng email liên kết, email + mật khẩu, Google). Dữ liệu Firestore cũ **không** được chuyển: bỏ hẳn theo lựa chọn của chủ dự án.
+  Xoá `firestore.rules`, `firestore.indexes.json`, `firebase.json`, `google-auth.js`.
+- API: thêm `/api/v1/profile`, `/api/v1/keys` (dữ liệu Vật lí, lấy theo `since`), `DELETE /api/v1/plan`,
+  `DELETE /api/v1/account`. Sửa: lệnh bật/tắt việc không còn bị 415 khi thiếu thân yêu cầu.
+- Firebase SDK chỉ tải phần Auth và App Check (bỏ Firestore). Bản Vật lí không còn tải Firestore.
+- Đồng bộ kế hoạch dùng `base` (mốc server đã biết) để phát hiện xung đột; KV không có giao dịch
+  nên kiểm tra là best-effort (xem `docs/API.md`).
+
 - **Ôn tập thẻ ghi nhớ** (`#/on-tap`, nút trên thanh điều hướng và khối trên trang chủ). Lịch Leitner 5 ngăn:
   nhớ thì ôn sau 2, 4, 8, 16 ngày; quên thì ôn ngày mai. Thẻ lưu cùng dữ liệu kế hoạch (đồng bộ khi đăng nhập).
   Giới hạn 1000 thẻ. Logic thuần trong `site/src/logic.js`, có test.

@@ -1,18 +1,19 @@
-// Đám mây: Firebase Auth (liên kết qua email, Google) và Firestore.
-// Module này KHÔNG import SDK Firebase. SDK được truyền vào qua `sdk` (xem firebase-sdk.js),
-// nhờ vậy logic đăng nhập, đồng bộ và xoá dữ liệu kiểm thử được bằng SDK giả, và
-// trình duyệt chỉ tải Firebase khi thật sự cần (khách không tải gì).
+// Đám mây: đăng nhập bằng Firebase Auth (liên kết qua email, mật khẩu, Google). Dữ liệu nằm trên máy chủ
+// (Worker + Cloudflare KV) và được gọi qua API với ID token. Module này KHÔNG import SDK Firebase.
+// SDK được truyền vào qua `sdk` (xem firebase-sdk.js), nhờ vậy logic đăng nhập và đồng bộ kiểm thử được
+// bằng SDK giả, và trình duyệt chỉ tải Firebase khi thật sự cần (khách không tải gì).
 //
-// Cấu trúc dữ liệu (xem docs/FIREBASE-SETUP.md và firestore.rules):
-//   planners/{uid}          { state: "<JSON kế hoạch>", updatedAt: ISO }   — site kế hoạch học
-//   users/{uid}             { displayName, className, grade, updatedAt }   — hồ sơ
-//   users/{uid}/keys/{key}  { value: "<JSON>", updatedAt: ISO }            — dữ liệu Vật lí theo khoá
+// Dữ liệu trên máy chủ (xem docs/API.md):
+//   /api/v1/plan      kế hoạch học của site (GET, PUT có base, DELETE)
+//   /api/v1/profile   hồ sơ: displayName, className, grade
+//   /api/v1/keys      dữ liệu Vật lí theo khoá (GET ?since, PUT theo lô, DELETE)
+//   /api/v1/account   xoá toàn bộ dữ liệu của tài khoản
 export const HINT_KEY = 'sf.account';      // {uid, email}: để biết đã đăng nhập trước khi SDK tải xong
 export const LINK_KEY = 'sf.emailForSignIn'; // email đã nhập để gửi liên kết (đăng nhập trên cùng máy)
 export const PENDING_KEY = 'sf.auth.pending'; // 'google' khi đang chờ quay lại từ Google
 export const MIN_PASSWORD = 8;                 // tối thiểu phía client; Firebase có thể yêu cầu cao hơn
 const UID = /^[A-Za-z0-9_-]{1,128}$/;
-const MAX_STATE = 900_000;                 // Firestore giới hạn 1 MiB mỗi tài liệu
+const MAX_STATE = 900_000;                 // giới hạn kế hoạch gửi lên (khớp máy chủ)
 const RECENT_LOGIN_MS = 4 * 60 * 1000;     // Firebase yêu cầu đăng nhập trong ~5 phút để xoá tài khoản
 
 // Quyết định đồng bộ theo mốc thời gian của lần ghi cuối. Trả về 'pull' | 'push' | 'none'.
@@ -61,9 +62,10 @@ const MESSAGES = {
   'auth/user-token-expired': 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.',
   // Hết lượt gửi email của gói miễn phí trong ngày (tính chung cả dự án).
   'auth/quota-exceeded': 'Hết lượt gửi email hôm nay trên gói miễn phí. Thử lại ngày mai.',
-  'permission-denied': 'Không có quyền đọc hoặc ghi dữ liệu. Kiểm tra quy tắc Firestore.',
-  'unavailable': 'Máy chủ tạm thời không sẵn sàng. Thử lại sau.',
-  'resource-exhausted': 'Vượt hạn mức miễn phí hôm nay. Thử lại vào ngày mai.',
+  'unauthenticated': 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.',
+  'conflict': 'Dữ liệu vừa được sửa ở nơi khác. Hãy đồng bộ lại.',
+  'rate-limited': 'Thao tác quá nhanh. Thử lại sau một phút.',
+  'server-503': 'Dữ liệu chưa sẵn sàng trên bản này. Thử lại sau.',
   'timeout': 'Quá thời gian chờ. Kiểm tra mạng rồi thử lại.',
 };
 export function friendlyError(code) {
@@ -111,7 +113,8 @@ export function createCloud({ config, sdk, storage, now = () => Date.now(), redi
   // Giữ mã lỗi (code) để lớp bọc ngoài vẫn nhận ra lỗi gốc.
   function fail(err) {
     const code = codeOf(err);
-    return Object.assign(new Error(friendlyError(code)), { code });
+    // Lỗi từ máy chủ đã là câu tiếng Việt (err.friendly); lỗi khác thì dùng bảng theo mã.
+    return Object.assign(new Error(err.friendly || friendlyError(code)), { code });
   }
   async function op(promise) {
     try {
@@ -247,52 +250,50 @@ export function createCloud({ config, sdk, storage, now = () => Date.now(), redi
       }
     },
 
+    // Kế hoạch: mốc 'updated' do MÁY CHỦ ghi (không dựa vào đồng hồ từng máy).
     async pullPlan(uid) {
       requireUid(uid);
-      const data = await op(sdk.getDoc('planners/' + uid));
-      if (!data || typeof data.state !== 'string') return null;
-      let state;
-      try { state = JSON.parse(data.state); } catch { throw new Error('Dữ liệu trên đám mây bị hỏng. Bản trên máy vẫn được giữ.'); }
-      return { state, updated_at: data.updatedAt || '' };
+      const data = await op(sdk.api('/api/v1/plan'));
+      const state = data && data.state && typeof data.state === 'object' ? data.state : null;
+      if (!state) return null;
+      return { state, updated_at: typeof state.updated === 'string' ? state.updated : '' };
     },
 
-    async pushPlan(uid, state) {
+    // base: mốc server của lần đồng bộ gần nhất. Máy chủ từ chối (conflict) nếu nó đã mới hơn.
+    // Trả về mốc server mới (ISO) để máy ghi lại làm mốc chung.
+    async pushPlan(uid, state, base) {
       requireUid(uid);
       const json = JSON.stringify(state);
       if (json.length > MAX_STATE) throw new Error('Kế hoạch quá lớn để đồng bộ. Hãy xoá bớt mục cũ.');
-      await op(sdk.setDoc('planners/' + uid, { state: json, updatedAt: sdk.serverNow() }));
-      // Mốc do MÁY CHỦ ghi: đọc lại đúng tài liệu vừa ghi (máy này có thể lệch giờ).
-      // Trả null nếu không đọc được mốc; khi đó máy giữ mốc cũ và lần sau tự đồng bộ lại.
-      const saved = await op(sdk.getDoc('planners/' + uid));
-      return saved && typeof saved.updatedAt === 'string' ? saved.updatedAt : null;
+      const saved = await op(sdk.api('/api/v1/plan', { method: 'PUT', body: { state, base: base || null } }));
+      return saved && saved.state && typeof saved.state.updated === 'string' ? saved.state.updated : null;
     },
 
     async deletePlan(uid) {
       requireUid(uid);
-      await op(sdk.deleteDoc('planners/' + uid));
-      await op(sdk.deleteCollection('users/' + uid + '/keys'));
+      await op(sdk.api('/api/v1/plan', { method: 'DELETE' }));
     },
 
     async getProfile(uid) {
       requireUid(uid);
-      const data = await op(sdk.getDoc('users/' + uid));
+      const data = await op(sdk.api('/api/v1/profile'));
+      const p = (data && data.profile) || {};
       return {
-        displayName: data && typeof data.displayName === 'string' ? data.displayName : '',
-        className: data && typeof data.className === 'string' ? data.className : '',
+        displayName: typeof p.displayName === 'string' ? p.displayName : '',
+        className: typeof p.className === 'string' ? p.className : '',
       };
     },
 
     async saveProfile(uid, { displayName, className }) {
       requireUid(uid);
-      await op(sdk.setDoc('users/' + uid, {
-        displayName: String(displayName || '').slice(0, 60),
-        className: String(className || '').slice(0, 40),
-        updatedAt: new Date(now()).toISOString(),
-      }, { merge: true }));
+      await op(sdk.api('/api/v1/profile', {
+        method: 'PUT',
+        body: { displayName: String(displayName || '').slice(0, 60), className: String(className || '').slice(0, 40) },
+      }));
     },
 
-    // Xoá toàn bộ dữ liệu trước, rồi mới xoá tài khoản. Thứ tự này bắt buộc: sau khi
-    // xoá tài khoản, Firestore không còn cho phép ghi dữ liệu của uid đó.
+    // Xoá dữ liệu trên máy chủ trước, rồi mới xoá tài khoản Firebase. Thứ tự này bắt buộc: cần ID token
+    // còn hiệu lực, và Firebase chỉ cho xoá tài khoản khi vừa đăng nhập.
     async deleteAccount() {
       const u = requireUser();
       requireUid(u.uid);
@@ -300,9 +301,7 @@ export function createCloud({ config, sdk, storage, now = () => Date.now(), redi
       if (now() - last > RECENT_LOGIN_MS) {
         throw new Error(friendlyError('auth/requires-recent-login'));
       }
-      await op(sdk.deleteDoc('planners/' + u.uid));
-      await op(sdk.deleteCollection('users/' + u.uid + '/keys'));
-      await op(sdk.deleteDoc('users/' + u.uid));
+      await op(sdk.api('/api/v1/account', { method: 'DELETE' }));
       try {
         await op(sdk.deleteAuthUser());
       } catch (err) {

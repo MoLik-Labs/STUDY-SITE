@@ -17,22 +17,11 @@ before(async () => {
   await buildSite({ out });
 });
 
-test('dữ liệu: 8 môn, slug và id duy nhất, mỗi tài liệu có đủ trường', () => {
-  assert.equal(COURSES.length, 8);
-  assert.equal(new Set(COURSES.map(c => c.slug)).size, 8);
-  const ids = COURSES.flatMap(c => c.resources.map(r => r.id));
-  assert.equal(new Set(ids).size, ids.length, 'id tài liệu không trùng');
-  for (const c of COURSES) {
-    assert.ok(c.resources.length >= 1, c.slug + ' có tài liệu');
-    assert.match(c.slug, /^[a-z0-9-]+$/, 'slug là chữ thường không dấu');
-    for (const r of c.resources) {
-      assert.match(r.url, /^https:\/\//, r.id + ' dùng https');
-      assert.equal(typeof r.verified, 'boolean', r.id + ' có cờ verified');
-      assert.ok(r.note && r.cost && r.kind, r.id + ' đủ trường');
-    }
-  }
+test('không còn môn cũ: danh sách môn rỗng, không có trang môn nào ngoài trang chính', () => {
+  assert.equal(COURSES.length, 0, 'chỉ còn Vật lí');
+  const routes = routesFrom(COURSES).map(r => r.path);
+  assert.deepEqual(routes, ['/', '/tai-khoan/', '/quyen-rieng-tu/']);
 });
-
 test('mỗi môn có đúng một đường dẫn; trang chủ có trong danh sách', () => {
   const routes = routesFrom(COURSES).map(r => r.path);
   for (const c of COURSES) assert.ok(routes.includes('/' + c.slug + '/'), c.slug);

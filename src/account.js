@@ -5,8 +5,8 @@
    · Đăng nhập bằng liên kết qua email hoặc Google, qua Firebase Auth.
      Firebase chỉ được tải khi cần: có phiên trước đó, đang quay về từ liên kết,
      hoặc mở mục Tài khoản trong Cài đặt.
-   · Dữ liệu nằm ở users/{uid}/keys/{khoá}, mỗi khoá một tài liệu. Chỉ gửi phần đã đổi.
-     Quy tắc bảo mật nằm ở firestore.rules. Trình duyệt chỉ giữ khoá web công khai.
+   · Dữ liệu nằm trên máy chủ (/api/v1/keys), theo từng khoá. Chỉ gửi phần đã đổi.
+     Máy chủ kiểm quyền bằng đăng nhập của chính người dùng. Trình duyệt chỉ giữ khoá web công khai.
    · Không bao giờ ghi đè dữ liệu của app đang chạy trong bộ nhớ. Thay đổi từ thiết bị
      khác được giữ trong vnl9.remote và áp dụng khi tải lại trang, TRƯỚC khi app đọc kho lưu.
    · Xung đột: khoá nào đang có sửa đổi chưa đồng bộ trên máy này thì giữ bản trên máy.
@@ -22,8 +22,9 @@ const Account = (() => {
   const PULL_KEY = 'vnl9.pulled';     /* mốc updatedAt đã kéo về (ISO) */
   const PULL_SLACK = 60000;           /* lùi 60 giây: hai lần ghi lệch thứ tự không bị bỏ sót */
   const SKIP = ['prefs', 'pane', 'last', 'seenWelcome']; /* trạng thái riêng từng máy */
-  const BATCH = 400;                  /* Firestore: một lô tối đa 500 thao tác */
-  const MAX_VALUE = 900000;           /* firestore.rules: value ≤ 900 000 ký tự */
+  const BODY_BUDGET = 3000000;        /* ký tự cho một lần đẩy (máy chủ nhận tối đa 4 MB) */
+  const BATCH = 200;                  /* máy chủ nhận tối đa 200 mục mỗi lần */
+  const MAX_VALUE = 900000;           /* máy chủ: value ≤ 900 000 ký tự */
   const PUSH_DELAY = 1500;
   const PULL_EVERY = 120000;
   const ERR_KEY = 'vnl9.acct_err';    /* lỗi cần hiện sau khi tải lại trang */
@@ -189,9 +190,7 @@ const Account = (() => {
     if (Date.now() - sdk.lastSignInMs() > 4 * 60 * 1000) throw new Error(MSG_RECENT);
     const uid = uidOf();
     try {
-      await sdk.deleteDoc('planners/' + uid);
-      await sdk.deleteCollection('users/' + uid + '/keys');
-      await sdk.deleteDoc('users/' + uid);
+      await sdk.api('/api/v1/account', { method: 'DELETE' });
       await sdk.deleteAuthUser();
     } catch (e) {
       throw new Error(friendly(e));
@@ -205,8 +204,8 @@ const Account = (() => {
 
   async function listKeys(uid, since) {
     const sdk = await sdkOf();
-    const docs = await sdk.listDocs('users/' + uid + '/keys', since || '');
-    return docs.map(d => ({ key: d.id, value: parseVal(d.data.value), updated_at: d.data.updatedAt || '' }));
+    const data = await sdk.api('/api/v1/keys' + (since ? '?since=' + encodeURIComponent(since) : ''));
+    return ((data && data.keys) || []).map(d => ({ key: d.key, value: parseVal(d.value), updated_at: d.updatedAt || '' }));
   }
 
   /* Lần đầu trên máy này: lấy dữ liệu từ đám mây, nhưng sao lưu bản trên máy trước. */
@@ -249,6 +248,21 @@ const Account = (() => {
   /* ---------- đồng bộ ---------- */
   function setSync(s) { syncState = s; emit(); }
 
+  /* Chia các khoá thành lô: tối đa BATCH mục và BODY_BUDGET ký tự mỗi lô. */
+  function batchItems(items) {
+    const out = [];
+    let cur = [];
+    let size = 0;
+    for (const it of items) {
+      const n = JSON.stringify({ key: it.k, value: it.value }).length;
+      if (cur.length && (cur.length >= BATCH || size + n > BODY_BUDGET)) { out.push(cur); cur = []; size = 0; }
+      cur.push(it);
+      size += n;
+    }
+    if (cur.length) out.push(cur);
+    return out;
+  }
+
   async function push() {
     if (!session || wiping) return;
     if (running) { again = true; return; } /* ghi mới trong lúc đang đẩy: chạy lại ngay khi xong */
@@ -265,12 +279,8 @@ const Account = (() => {
       const items = changed.map(k => ({ k, value: JSON.stringify(st[k] === undefined ? null : st[k]) }));
       const tooBig = items.filter(it => it.value.length > MAX_VALUE).map(it => it.k);
       const fit = items.filter(it => it.value.length <= MAX_VALUE);
-      for (let i = 0; i < fit.length; i += BATCH) {
-        const slice = fit.slice(i, i + BATCH);
-        await sdk.setDocs(slice.map(it => ({
-          path: 'users/' + uid + '/keys/' + it.k,
-          data: { value: it.value, updatedAt: sdk.serverNow() },
-        })));
+      for (const slice of batchItems(fit)) {
+        await sdk.api('/api/v1/keys', { method: 'PUT', body: { items: slice.map(it => ({ key: it.k, value: it.value })) } });
         slice.forEach(it => { base[it.k] = hashOf(st[it.k]); });
         put(BASE_KEY, base);
       }
@@ -356,8 +366,8 @@ const Account = (() => {
       for (let i = 0; running && i < 400; i++) await new Promise(r => setTimeout(r, 25));
       const sdk = await sdkOf();
       const uid = uidOf();
-      await sdk.deleteCollection('users/' + uid + '/keys');
-      await sdk.setDoc('users/' + uid, { displayName: '', grade: '' }, { merge: true });
+      await sdk.api('/api/v1/keys', { method: 'DELETE' });
+      await sdk.api('/api/v1/profile', { method: 'PUT', body: { displayName: '', grade: '' } });
       /* đám mây giờ rỗng: mốc đồng bộ cũng rỗng, không còn gì để kéo về */
       put(BASE_KEY, {});
       del(PULL_KEY);
@@ -368,7 +378,7 @@ const Account = (() => {
 
   async function loadProfile() {
     const sdk = await sdkOf();
-    const d = await sdk.getDoc('users/' + uidOf());
+    const d = ((await sdk.api('/api/v1/profile')) || {}).profile || {};
     return {
       display_name: (d && d.displayName) || null,
       grade: d && d.grade ? Number(d.grade) || null : null,
@@ -377,11 +387,10 @@ const Account = (() => {
 
   async function saveProfile(name, grade) {
     const sdk = await sdkOf();
-    await sdk.setDoc('users/' + uidOf(), {
-      displayName: String(name || '').slice(0, 60),
-      grade: grade ? String(grade).slice(0, 40) : '',
-      updatedAt: new Date().toISOString(),
-    }, { merge: true });
+    await sdk.api('/api/v1/profile', {
+      method: 'PUT',
+      body: { displayName: String(name || '').slice(0, 60), grade: grade ? String(grade).slice(0, 40) : '' },
+    });
   }
 
   /* ---------- giao diện ---------- */

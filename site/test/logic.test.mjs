@@ -99,8 +99,6 @@ test('normalizeState với đầu vào không phải object trả về trạng t
   }
 });
 
-import { COURSES } from '../src/courses.js';
-
 test('suggestToday: việc quá hạn và đến hạn hôm nay, bỏ việc đã xong', () => {
   let s = L.emptyState();
   s = L.addTask(s, { title: 'cũ', course: '', date: '2026-11-10' }, 'a');
@@ -108,32 +106,38 @@ test('suggestToday: việc quá hạn và đến hạn hôm nay, bỏ việc đ�
   s = L.addTask(s, { title: 'mai', course: '', date: '2026-11-17' }, 'c');
   s = L.addTask(s, { title: 'đã xong', course: '', date: '2026-11-12' }, 'd');
   s = L.toggleTask(s, 'd');
-  const g = L.suggestToday(s, COURSES, '2026-11-16');
+  const g = L.suggestToday(s, '2026-11-16');
   assert.deepEqual(g.overdue.map(t => t.id), ['a']);
   assert.deepEqual(g.dueToday.map(t => t.id), ['b']);
 });
 
-test('suggestToday: môn tiến độ thấp nhất trước; cùng mức thì theo thứ tự môn', () => {
-  // Mọi môn đều đã xong trừ kinh-te-luong (1/3): chỉ còn môn đó.
+test('suggestToday: môn tự tạo có tiến độ thấp nhất đứng trước; cùng mức thì theo thứ tự tạo', () => {
   let s = L.emptyState();
-  for (const c of COURSES) if (c.slug !== 'kinh-te-luong') for (const r of c.resources) s = L.setResourceDone(s, c.slug, r.id, true);
-  const kt = COURSES.find(c => c.slug === 'kinh-te-luong');
-  s = L.setResourceDone(s, 'kinh-te-luong', kt.resources[0].id, true);
-  const g = L.suggestToday(s, COURSES, '2026-11-16');
-  assert.equal(g.focus.key, 'kinh-te-luong');
-  assert.equal(g.focus.next, kt.resources[1].title, 'tài liệu chưa học đầu tiên của môn đó');
-  assert.equal(g.remaining, 1);
+  s = L.addCustom(s, { name: 'A', color: 'green' }, 'a');
+  s = L.addCustom(s, { name: 'B', color: 'blue' }, 'b');
+  for (const id of ['a1', 'a2']) s = L.addItem(s, 'a', { title: id.toUpperCase(), url: '' }, id);
+  for (const id of ['b1', 'b2']) s = L.addItem(s, 'b', { title: id.toUpperCase(), url: '' }, id);
+  // Môn a xong 1/2, môn b còn 0/2: b có tiến độ thấp hơn nên đứng đầu.
+  s = L.toggleItem(s, 'a', 'a1');
+  let g = L.suggestToday(s, '2026-11-16');
+  assert.equal(g.focus.key, 'b');
+  assert.equal(g.focus.next, 'B1', 'mục chưa học đầu tiên của môn đó');
+  assert.equal(g.remaining, 2);
 
-  // Không làm gì cả: mọi môn đều 0%, ưu tiên theo thứ tự trong courses.js.
-  const fresh = L.suggestToday(L.emptyState(), COURSES, '2026-11-16');
-  assert.equal(fresh.focus.key, COURSES[0].slug);
-  assert.equal(fresh.focus.percent, 0);
+  // Cùng 0%: theo thứ tự tạo (a đứng trước).
+  g = L.suggestToday(L.emptyState(), '2026-11-16');
+  assert.equal(g.focus, null);
+  s = L.addCustom(L.emptyState(), { name: 'X', color: 'plum' }, 'x');
+  s = L.addCustom(s, { name: 'Y', color: 'rust' }, 'y');
+  s = L.addItem(s, 'x', { title: 'X1', url: '' }, 'x1');
+  s = L.addItem(s, 'y', { title: 'Y1', url: '' }, 'y1');
+  assert.equal(L.suggestToday(s, '2026-11-16').focus.key, 'x');
 });
-
-test('suggestToday: khi đã học hết mọi tài liệu thì không có gợi ý', () => {
-  let s = L.emptyState();
-  for (const c of COURSES) for (const r of c.resources) s = L.setResourceDone(s, c.slug, r.id, true);
-  const g = L.suggestToday(s, COURSES, '2026-11-16');
+test('suggestToday: khi đã học hết mọi mục của môn tự tạo thì không có gợi ý môn', () => {
+  let s = L.addCustom(L.emptyState(), { name: 'Z', color: 'slate' }, 'z');
+  s = L.addItem(s, 'z', { title: 'Z1', url: '' }, 'z1');
+  s = L.toggleItem(s, 'z', 'z1');
+  const g = L.suggestToday(s, '2026-11-16');
   assert.equal(g.focus, null);
   assert.equal(g.remaining, 0);
 });
@@ -141,7 +145,7 @@ test('suggestToday: khi đã học hết mọi tài liệu thì không có gợi
 test('suggestToday: môn tự tạo tham gia gợi ý và trỏ về trang môn đó', () => {
   let s = L.addCustom(L.emptyState(), { name: 'Tiếng Hàn', color: 'plum' }, 'cc');
   s = L.addItem(s, 'cc', { title: 'Bài 1', url: '' }, 'ii');
-  const g = L.suggestToday(s, [], '2026-11-16');
+  const g = L.suggestToday(s, '2026-11-16');
   assert.equal(g.focus.href, '#/c/cc');
   assert.equal(g.focus.next, 'Bài 1');
 });

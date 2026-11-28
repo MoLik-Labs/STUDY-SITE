@@ -1,8 +1,8 @@
 // Service worker của site: để dùng offline. Sinh tự động bởi site/build.mjs.
 // Bản cache gắn với mã build, nên mỗi lần deploy là một bộ cache mới; bộ cũ bị xoá khi kích hoạt.
-const BUILD = 'a20d4440232d';
+const BUILD = '76065bb75faf';
 const CACHE = 'sf-' + BUILD;
-const PRECACHE = ["/","/404.html","/physic/","/physic/index.html","/tai-khoan/","/quyen-rieng-tu/","/tieng-anh-chuyen-nganh-doc/","/tieng-anh-chuyen-nganh-nghe/","/tieng-trung-doc-viet/","/tieng-trung-noi/","/tieng-trung-nghe/","/kinh-te-luong/","/nguyen-li-ke-toan/","/quan-he-kinh-te-quoc-te/","/assets/boot.js","/assets/chunk-JWHQMGR2.js","/assets/chunk-NUP2XZKH.js","/assets/firebase-sdk.js","/assets/styles.css","/assets/theme-init.js"];
+const PRECACHE = ["/","/404.html","/physic/","/physic/index.html","/tai-khoan/","/quyen-rieng-tu/","/assets/boot.js","/assets/chunk-46UXOUWJ.js","/assets/chunk-FWCS4FJM.js","/assets/firebase-sdk.js","/assets/styles.css","/assets/theme-init.js"];
 
 self.addEventListener('install', event => {
   event.waitUntil(

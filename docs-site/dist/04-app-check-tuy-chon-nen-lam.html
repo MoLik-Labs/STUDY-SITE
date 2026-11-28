@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>4. App Check (tuỳ chọn, nên làm) — Cấu hình Firebase cho STUDY-SITE</title>
+<meta name="description" content="Mục 4 của hướng dẫn cấu hình Firebase: App Check (tuỳ chọn, nên làm).">
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<a class="skip" href="#main">Bỏ qua menu</a>
+<header class="top">
+  <a class="brand" href="index.html">Cấu hình Firebase cho STUDY-SITE</a>
+  <nav class="ext" aria-label="Liên kết ngoài">
+    <a href="https://console.firebase.google.com" rel="noopener">Firebase Console</a>
+    <a href="https://github.com/MoLik-Labs/STUDY-SITE" rel="noopener">GitHub</a>
+  </nav>
+</header>
+<div class="layout">
+<aside class="side" aria-label="Danh sách mục">
+  <p class="side-title">Các mục</p>
+  <ol>
+<li><a href="index.html">Tổng quan</a></li>
+<li><a href="00-truoc-khi-bat-dau.html"><span class="num">0</span>Trước khi bắt đầu</a></li>
+<li><a href="01-tao-du-an-firebase-mot-lan.html"><span class="num">1</span>Tạo dự án Firebase (một lần)</a></li>
+<li><a href="02-khai-bao-bien-tren-cloudflare-workers.html"><span class="num">2</span>Khai báo biến trên Cloudflare Workers</a></li>
+<li><a href="03-tao-cloudflare-kv-mot-lan.html"><span class="num">3</span>Tạo Cloudflare KV (một lần)</a></li>
+<li><a href="04-app-check-tuy-chon-nen-lam.html" class="on" aria-current="page"><span class="num">4</span>App Check (tuỳ chọn, nên làm)</a></li>
+<li><a href="05-kiem-tra-sau-khi-thiet-lap.html"><span class="num">5</span>Kiểm tra sau khi thiết lập</a></li>
+<li><a href="06-gioi-han-goi-mien-phi.html"><span class="num">6</span>Giới hạn gói miễn phí</a></li>
+<li><a href="07-xu-ly-su-co.html"><span class="num">7</span>Xử lý sự cố</a></li>
+  </ol>
+</aside>
+<main id="main">
+<article>
+<h1>4. App Check (tuỳ chọn, nên làm)</h1>
+<p>App Check gắn thêm token do trình duyệt thật tạo, qua reCAPTCHA v3 (người dùng không phải bấm gì).
+Nó chặn script lạ dùng khoá công khai để tạo tài khoản hàng loạt. App Check <strong>không thay</strong> việc Worker kiểm quyền.</p>
+<ol>
+<li><a href="https://www.google.com/recaptcha/admin">https://www.google.com/recaptcha/admin</a>: tạo khoá <strong>reCAPTCHA v3</strong>, thêm tên miền Workers.</li>
+<li>Điền khoá site key vào <code>FIREBASE_APPCHECK_SITE_KEY</code>.</li>
+<li>Firebase Console → <strong>App Check</strong> → đăng ký ứng dụng web với cùng khoá.</li>
+<li>Chỉ bật <strong>Enforce</strong> sau khi đăng nhập thử thành công và App Check báo yêu cầu đã đi qua.</li>
+</ol>
+
+</article>
+<nav class="pager" aria-label="Chuyển trang"><a class="prev" href="03-tao-cloudflare-kv-mot-lan.html"><span>← Trước</span>Tạo Cloudflare KV (một lần)</a><a class="next" href="05-kiem-tra-sau-khi-thiet-lap.html"><span>Tiếp →</span>Kiểm tra sau khi thiết lập</a></nav>
+</main>
+
+</div>
+<footer class="foot">Tài liệu này được dựng từ <code>docs/FIREBASE-SETUP.md</code>. Sửa nguồn đó rồi chạy <code>npm run docs</code>.</footer>
+<script src="assets/docs.js" defer></script>
+</body>
+</html>

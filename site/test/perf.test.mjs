@@ -47,7 +47,7 @@ test('ngân sách: mỗi trang HTML nhỏ', async () => {
     }
   };
   await walk(out);
-  assert.ok(pages.length >= 10, 'phải có đủ trang');
+  assert.ok(pages.length >= 4, 'phải có đủ trang (trang chính, Tài khoản, Quyền riêng tư, 404, Vật lí)');
   for (const p of pages) {
     const rel = path.relative(out, p);
     // Trang Vật lí là app riêng và nặng (xem docs/PERFORMANCE.md). Mốc này chỉ chặn tăng thêm.

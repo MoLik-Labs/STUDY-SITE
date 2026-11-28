@@ -2,7 +2,6 @@
   "connect": [
     "https://identitytoolkit.googleapis.com",
     "https://securetoken.googleapis.com",
-    "https://firestore.googleapis.com",
     "https://www.googleapis.com",
     "https://*.firebaseapp.com",
     "https://content-firebaseappcheck.googleapis.com"

@@ -7,12 +7,12 @@
 //   FIREBASE_API_KEY             AIza…  (khoá web công khai)         (tuỳ chọn: bật đăng nhập)
 //   FIREBASE_PROJECT_ID          <project-id>                        (tuỳ chọn)
 //   FIREBASE_APP_ID              1:…:web:…                          (tuỳ chọn)
-//   FIREBASE_AUTH_DOMAIN        <project-id>.firebaseapp.com       (tuỳ chọn)
-//   FIREBASE_APPCHECK_SITE_KEY  6L…  (reCAPTCHA v3, công khai)     (tuỳ chọn: App Check)
+//   FIREBASE_AUTH_DOMAIN         <project-id>.firebaseapp.com       (tuỳ chọn)
+//   FIREBASE_APPCHECK_SITE_KEY   6L…  (reCAPTCHA v3, công khai)     (tuỳ chọn: App Check)
 // Thiếu một trong hai thì app chạy ở chế độ khách, không lỗi.
-// Khoá bí mật KHÔNG đặt ở đây. Secret (Settings → Variables and Secrets, loại Secret):
-//   FIREBASE_SERVICE_ACCOUNT     JSON tài khoản dịch vụ (vai trò Cloud Datastore User) — chỉ cho API mã kết nối.
-//                                Thiếu thì phần mã kết nối trả 503; API đăng nhập trên trang vẫn chạy. Xem docs/API.md.
+// Dữ liệu (kế hoạch, dữ liệu Vật lí, mã kết nối) nằm trong Cloudflare KV, binding DATA bên dưới.
+// Tạo namespace một lần: npx wrangler kv namespace create DATA, rồi bỏ comment khối kv_namespaces.
+// Chưa có binding thì API trả 503 "chưa được bật"; phần còn lại của site vẫn chạy.
 {
   "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
 
@@ -32,6 +32,9 @@
     "html_handling": "auto-trailing-slash",
     "run_worker_first": ["/__version", "/assets/config.js", "/api/*"]
   },
+
+  // Cloudflare KV: bỏ comment và thay id bằng id thật (lệnh: npx wrangler kv namespace create DATA).
+  // "kv_namespaces": [{ "binding": "DATA", "id": "<id-namespace>" }],
 
   "workers_dev": true,
   "preview_urls": true,

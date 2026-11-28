@@ -6,10 +6,12 @@ và danh sách skill đã cài sẵn trong `.agents/skills/`.
 ## Ràng buộc đã chốt (không đổi nếu chủ dự án không đổi)
 
 - Hosting: **Cloudflare Workers** (`wrangler.jsonc`). Không chuyển sang nơi khác.
-- Backend dữ liệu: **Firebase** (Auth + Firestore) là nguồn duy nhất. Không dùng Supabase.
+- Đăng nhập: **Firebase Auth** (email liên kết, email + mật khẩu, Google). Không tạo thêm dịch vụ Firebase khác.
+- Dữ liệu: **Cloudflare KV** (binding `DATA`), truy cập qua Worker. Không dùng Firestore, Supabase, hay tài khoản dịch vụ.
+- Phạm vi sản phẩm: **chỉ Vật lí** (`/physic/`) cùng lịch, bấm giờ, thẻ ôn và kỳ thi. Các môn khác đã gỡ; mã cũ còn trong lịch sử Git.
 - Chỉ **gói miễn phí** (Spark). Không SMS, không Blaze, không ẩn danh.
 - Chỉ làm **web**, không làm ứng dụng.
-- Giữ các phần đã đẹp và không lỗi (ví dụ Pomodoro, trang Vật lí, Kinh tế lượng). Không làm lại chỉ vì làm lại.
+- Giữ các phần đã đẹp và không lỗi (ví dụ Pomodoro, trang Vật lí). Không làm lại chỉ vì làm lại.
 - Giao diện người dùng viết bằng tiếng Việt. Không lộ tên biến, mã lỗi kỹ thuật hay hướng dẫn cho quản trị viên ra trang người dùng.
 - `dist/` phải khớp với nguồn: chạy `npm run build` rồi commit `dist/` cùng nguồn. CI kiểm tra điều này.
 - Trước khi báo xong việc: `npm test` phải xanh.

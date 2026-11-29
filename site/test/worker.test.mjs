@@ -114,13 +114,15 @@ test('sw.js: precache có trang, bản Vật lí và tệp tĩnh; gắn mã buil
   assert.ok(!sw.includes('/assets/config.js'), 'config không được precache');
 });
 
-test('_headers: CSP băm, mở đúng máy chủ Firebase, một frame-src, sw.js và __version không cache lâu', async () => {
+test('_headers: CSP chỉ self cho script, mở đúng máy chủ Firebase, một frame-src, sw.js và __version không cache lâu', async () => {
   const h = await readFile(path.join(out, '_headers'), 'utf8');
   const csp = h.split('\n').find(l => l.includes('Content-Security-Policy')).trim();
   assert.match(csp, /connect-src 'self' https:\/\/identitytoolkit\.googleapis\.com/);
   assert.match(csp, /https:\/\/securetoken\.googleapis\.com/);
   assert.doesNotMatch(csp, /firestore/, 'không còn Firestore');
-  assert.match(csp, /script-src 'self' https:\/\/apis\.google\.com [^;]*'sha256-/);
+  // Bản Vật lí không còn khối <script> nội tuyến, nên không còn hash trong script-src; chỉ 'self' và Google.
+  assert.match(csp, /script-src 'self' https:\/\/apis\.google\.com/);
+  assert.doesNotMatch(csp, /script-src[^;]*'sha256-/, 'không hash script nội tuyến');
   assert.equal((csp.match(/frame-src /g) || []).length, 1, 'chỉ một frame-src (directive trùng bị trình duyệt bỏ qua)');
   assert.match(csp, /frame-src https:\/\/\*\.firebaseapp\.com/);
   assert.match(csp, /frame-src [^;]*youtube/);

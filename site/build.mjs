@@ -198,7 +198,10 @@ export async function buildSite({ out = DEFAULT_OUT } = {}) {
 
   // Danh sách precache: mọi trang, bản Vật lí và mọi tệp trong assets/ (gồm chunk Firebase).
   const assetFiles = (await readdir(path.join(out, 'assets'))).filter(f => /\.(js|css)$/.test(f)).map(f => '/assets/' + f);
-  const precache = ['/', '/404.html', '/physic/', '/physic/index.html', ...routes.map(r => r.path), ...assetFiles];
+  // Bản Vật lí là nhiều tệp (index.html, app.css, js/*.js, fonts/*.woff2): precache đủ để chạy offline.
+  const physicFiles = (await readdir(path.join(out, 'physic'), { recursive: true }))
+    .filter(f => /\.(js|css|woff2)$/.test(f)).map(f => '/physic/' + f.split(path.sep).join('/'));
+  const precache = ['/', '/404.html', '/physic/', '/physic/index.html', ...physicFiles, ...routes.map(r => r.path), ...assetFiles];
   const sw = (await readFile(path.join(SRC, 'sw.template.js'), 'utf8'))
     .replace('__BUILD_ID__', build)
     .replace('__PRECACHE__', JSON.stringify([...new Set(precache)]));

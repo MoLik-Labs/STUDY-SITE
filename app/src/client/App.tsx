@@ -12,6 +12,7 @@ import { Papers } from './pages/Papers';
 import { Notes } from './pages/Notes';
 import { Review } from './pages/Review';
 import { Exam } from './pages/Exam';
+import { Calc } from './pages/Calc';
 import { Pomodoro } from './pages/Pomodoro';
 import { Music } from './pages/Music';
 import { Settings } from './pages/Settings';
@@ -38,6 +39,7 @@ const TITLES: Record<Route['name'], string> = {
   notes: 'Sổ tay công thức · Vật lí',
   review: 'Ôn cấp tốc · Vật lí',
   exam: 'Chọn mục ôn · Vật lí',
+  calc: 'Máy giải · Vật lí',
   pomodoro: 'Pomodoro · Vật lí',
   music: 'Nhạc nền · Vật lí',
   settings: 'Giao diện và dữ liệu · Vật lí',
@@ -81,6 +83,9 @@ export function App() {
       break;
     case 'exam':
       page = <Exam />;
+      break;
+    case 'calc':
+      page = <Calc />;
       break;
     case 'pomodoro':
       page = <Pomodoro />;
@@ -130,6 +135,9 @@ export function App() {
             </a>
             <a href={href.exam()} aria-current={route.name === 'exam' ? 'page' : undefined}>
               Chọn mục ôn
+            </a>
+            <a href={href.calc()} aria-current={route.name === 'calc' ? 'page' : undefined}>
+              Máy giải
             </a>
             <a href={href.pomodoro()} aria-current={route.name === 'pomodoro' ? 'page' : undefined}>
               Pomodoro

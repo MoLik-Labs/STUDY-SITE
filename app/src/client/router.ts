@@ -10,6 +10,7 @@ export type Route =
   | { name: 'notes' }
   | { name: 'review' }
   | { name: 'exam' }
+  | { name: 'calc' }
   | { name: 'pomodoro' }
   | { name: 'music' }
   | { name: 'settings' }
@@ -39,6 +40,7 @@ export function parseRoute(hash: string): Route {
   if (head === 'notes') return { name: 'notes' };
   if (head === 'review') return { name: 'review' };
   if (head === 'exam') return { name: 'exam' };
+  if (head === 'calc') return { name: 'calc' };
   if (head === 'pomodoro') return { name: 'pomodoro' };
   if (head === 'music') return { name: 'music' };
   if (head === 'settings') return { name: 'settings' };
@@ -54,6 +56,7 @@ export const href = {
   notes: () => '#/notes',
   review: () => '#/review',
   exam: () => '#/exam',
+  calc: () => '#/calc',
   pomodoro: () => '#/pomodoro',
   music: () => '#/music',
   settings: () => '#/settings',

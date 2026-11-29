@@ -23,7 +23,7 @@ Nguyên tắc: không chuyển khi chưa đạt đủ tiêu chí nghiệm thu c�
 | M2 | Pomodoro đồng hồ cát pixel, dock, preset, chuông | `pomo.js` | Làm xong; còn thiếu đồng hồ cát kiểu cũ và chế độ thu gọn trên điện thoại |
 | M3 | Nhạc: hàng đợi YouTube, âm nền tổng hợp | `music.js` | Làm xong; còn thiếu giảm âm khi mở bài giảng (bản cũ có) |
 | M4 | Ôn cấp tốc, chọn mục thi, thống kê thư viện | `tools.js`, `explore.js` | Một phần; còn thiếu bài thi có chấm điểm, thẻ Flash, thống kê chi tiết, khám phá |
-| M5 | Solver tính toán (`calc`) | `solver.js`, `solver2.js` | Chưa |
+| M5 | Solver tính toán (`calc`) | `solver.js`, `solver2.js` | Làm xong: 28 bộ tính, hình vẽ, trang `#/calc`, phiếu lưu trên trình duyệt. Còn thiếu: nút “Bảng mạch” (chờ M7) |
 | M6 | Mô phỏng (`sim`) | `sim.js` | Chưa |
 | M7 | Bàn mạch (`board`) và trình dựng (`builder`) | `board.js`, `builder.js` | Chưa |
 | M8 | Phòng thí nghiệm (`lab`) | `lab.js` | Chưa |
@@ -45,4 +45,10 @@ Nguyên tắc: không chuyển khi chưa đạt đủ tiêu chí nghiệm thu c�
 - Chỉ Vật lí.
 
 ## Nhật ký
-- Lượt hiện tại: M1–M4 làm một phần. M5 (solver, ~1.100 dòng) chưa bắt đầu port. Chưa commit, chưa cập nhật `dist/`.
+- Lượt hiện tại: M1–M4 làm một phần. M5 làm xong.
+- M5 (2026-11-29): port 28 bộ (`src/client/lib/solver/`), hình vẽ `svg.ts` (port nguyên văn), trang `pages/Calc.tsx`, route `#/calc`, mục “Máy giải” trong menu. CSS Giải đề chép từ `app.css` cũ; thêm reset `button` (bản cũ có).
+- Kiểm M5: so 28 bộ với bản cũ bằng cùng đầu vào (mặc định, ×0,5, ×1,7, ×0, mọi lựa chọn): khớp số và lời giải, trừ 2 chỗ có chủ đích:
+  - `el_rho`: bản cũ in “0.5 mm² = 5.00e-1 m²” (sai đơn vị); bản mới in 5.00e-7 m².
+  - `quang_ao` khi l = 0: bản cũ luôn ghi “đúng” cho d < f; bản mới ghi “sai” khi điều kiện không thoả.
+- Test: `test/solver.test.ts` (7 test). Trình duyệt: `/tmp/newapp/check_calc.py` không lỗi JS; phiếu giữ sau tải lại; điện thoại 390 px không tràn ngang.
+- `app/dist/` không commit (đã ignore). Bản chạy ở gốc repo không đổi.

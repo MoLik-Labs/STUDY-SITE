@@ -216,3 +216,52 @@ export const synthStore = createStore<SynthStore>(
   false,
 );
 export const useSynth = () => useStore(synthStore);
+
+// ---------- máy giải (Giải đề) ----------
+/** Giá trị ô nhập được lưu dạng chuỗi (để người dùng xoá trắng ô mà không bị điền lại ngay). */
+export type CalcRaw = Record<string, string>;
+export interface CalcBookEntry {
+  id: string;
+  name: string;
+  vals: CalcRaw;
+  /** Tóm tắt kết quả để xem lại trong phiếu. */
+  out: string;
+  at: number;
+}
+export interface CalcStore {
+  cat: string;
+  id: string;
+  vals: Record<string, CalcRaw>;
+  book: CalcBookEntry[];
+}
+
+const asStr = (v: unknown): v is string => typeof v === 'string';
+const parseRaw = (v: unknown): CalcRaw => {
+  if (!v || typeof v !== 'object') return {};
+  const out: CalcRaw = {};
+  for (const [k, x] of Object.entries(v as Record<string, unknown>)) if (asStr(x)) out[k] = x;
+  return out;
+};
+const parseCalc = (raw: unknown): CalcStore => {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const vals: Record<string, CalcRaw> = {};
+  if (o.vals && typeof o.vals === 'object') {
+    for (const [id, v] of Object.entries(o.vals as Record<string, unknown>)) vals[id] = parseRaw(v);
+  }
+  const book: CalcBookEntry[] = Array.isArray(o.book)
+    ? o.book
+        .filter((b): b is Record<string, unknown> => !!b && typeof b === 'object')
+        .filter(b => asStr(b.id) && asStr(b.name) && asStr(b.out))
+        .slice(0, 30)
+        .map(b => ({ id: b.id as string, name: b.name as string, vals: parseRaw(b.vals), out: b.out as string, at: typeof b.at === 'number' ? b.at : 0 }))
+    : [];
+  return {
+    cat: asStr(o.cat) ? o.cat : 'el',
+    id: asStr(o.id) ? o.id : 'el_circuit',
+    vals,
+    book,
+  };
+};
+
+export const calcStore = createStore<CalcStore>('physics.calc.v1', { cat: 'el', id: 'el_circuit', vals: {}, book: [] }, parseCalc);
+export const useCalc = () => useStore(calcStore);

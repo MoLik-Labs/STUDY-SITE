@@ -1,5 +1,6 @@
 /* Giao diện Vật lí: nền giấy, chữ mực, một màu nhấn trầm, không khối đậm. */
 :root {
+  --micro: calc(10px * var(--fs, 1));
   --paper: #f4f1ea;
   --card: #fbfaf6;
   --ink: #17150f;
@@ -316,3 +317,54 @@ body { line-height: var(--lh, 1.62); }
 .book li .small{grid-column:1/2}
 .book li .btn{grid-row:1/3;grid-column:2;align-self:start}
 .calc-head .btn { white-space: nowrap; flex-shrink: 0; }
+
+/* ---------- Băng thí nghiệm (mô phỏng) ---------- */
+.lab-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--rule);margin:22px 0 18px;background:var(--rule);gap:1px}
+.lab-tabs button{background:var(--card);text-align:left;padding:11px 13px;display:flex;flex-direction:column;gap:1px;min-width:0}
+.lab-tabs button:hover{background:var(--card-2)}
+.lab-tabs button.on{background:var(--ink);color:var(--paper)}
+.lab-tabs b{font-family:var(--serif);font-size:15px;font-weight:600}
+.lab-tabs span{font-family:var(--mono);font-size:var(--micro);letter-spacing:.06em;text-transform:uppercase;opacity:.65;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sim-page{padding-bottom:70px}
+.sim-tabs{margin-top:22px}
+.sim-grid{display:grid;grid-template-columns:minmax(0,1fr) 292px;gap:22px;margin-top:16px;align-items:start}
+.sim-stage{border:1px solid var(--rule-2);background:var(--card);overflow:hidden}
+.sim-svg{display:block;width:100%;height:auto}
+.sim-lab{font-family:var(--mono);font-size:var(--micro);letter-spacing:.09em;text-transform:uppercase;fill:var(--ink-3)}
+.sim-tag{font-family:var(--mono);font-size:12.5px;fill:var(--ink-2)}
+.sim-tag.dim{fill:var(--ink-3)}
+.sim-tag.acc{fill:var(--accent)}
+.sim-val{font-family:var(--mono);font-size:13px;fill:var(--ink)}
+.sim-val.acc{fill:var(--accent)}
+.sim-warn{font-family:var(--mono);font-size:10.5px;fill:#b3402f;letter-spacing:.04em}
+
+.sim-panel{border:1px solid var(--rule-2);background:var(--card);padding:14px 15px 16px}
+.sim-row{display:grid;grid-template-columns:1fr;gap:3px;margin-top:11px}
+.sim-row>span{font-family:var(--mono);font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink-3)}
+.sim-row input[type=range]{width:100%;accent-color:var(--accent);height:20px}
+.sim-row b{font-family:var(--mono);font-size:11.5px;font-weight:500;color:var(--accent)}
+.sim-chips{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:6px}
+.sim-chips button{border:1px solid var(--rule-2);background:var(--paper);font-family:var(--mono);font-size:9px;
+  padding:6px 3px;color:var(--ink-2);cursor:pointer}
+.sim-chips button:hover{border-color:var(--ink-2)}
+.sim-chips button.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.sim-stats{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--rule);border:1px solid var(--rule);margin-top:14px}
+.sim-stats>div{background:var(--card);padding:9px 10px}
+.sim-stats b{display:block;font-family:var(--serif);font-size:22px;font-weight:400;line-height:1.1}
+.sim-stats span{display:block;font-family:var(--mono);font-size:var(--micro);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-3);margin-top:2px}
+.sim-note{font-size:11.5px;line-height:1.6;color:var(--ink-2);margin-top:14px;border-top:1px solid var(--rule);padding-top:11px}
+.sim-btns{display:flex;gap:6px;margin-top:13px}
+.sim-btns .btn{flex:1}
+
+@media(max-width:900px){
+  .sim-grid{grid-template-columns:minmax(0,1fr)}
+  .sim-panel{order:2}
+}
+@media(max-width:900px){
+  .sim-stage{overflow-x:auto}
+  .sim-svg{min-width:540px}
+}
+.sim-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sim-tabs button{min-width:0}
+.sim-tabs span{white-space:normal;line-height:1.4}
+@media(max-width:900px){.sim-tabs{grid-template-columns:1fr}}

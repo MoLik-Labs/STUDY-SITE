@@ -20,6 +20,7 @@ import type { ExamChoice } from './exam';
 import { chime } from './audio';
 import { type MusicKind, MUSIC_KINDS } from '../../shared/music';
 import type { Track } from './youtube';
+import { SIM_DEF, parseSim, type SimState } from './sim/model';
 
 // ---------- giao diện ----------
 export const readingStore = createStore<Reading>('physics.reading.v2', parseReading({}), parseReading);
@@ -265,3 +266,7 @@ const parseCalc = (raw: unknown): CalcStore => {
 
 export const calcStore = createStore<CalcStore>('physics.calc.v1', { cat: 'el', id: 'el_circuit', vals: {}, book: [] }, parseCalc);
 export const useCalc = () => useStore(calcStore);
+
+// ---------- băng thí nghiệm (mô phỏng) ----------
+export const simStore = createStore<SimState>('physics.sim.v1', SIM_DEF, parseSim);
+export const useSim = () => useStore(simStore);

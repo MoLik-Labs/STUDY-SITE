@@ -24,7 +24,7 @@ Nguyên tắc: không chuyển khi chưa đạt đủ tiêu chí nghiệm thu c�
 | M3 | Nhạc: hàng đợi YouTube, âm nền tổng hợp | `music.js` | Làm xong; còn thiếu giảm âm khi mở bài giảng (bản cũ có) |
 | M4 | Ôn cấp tốc, chọn mục thi, thống kê thư viện | `tools.js`, `explore.js` | Một phần; còn thiếu bài thi có chấm điểm, thẻ Flash, thống kê chi tiết, khám phá |
 | M5 | Solver tính toán (`calc`) | `solver.js`, `solver2.js` | Làm xong: 28 bộ tính, hình vẽ, trang `#/calc`, phiếu lưu trên trình duyệt. Còn thiếu: nút “Bảng mạch” (chờ M7) |
-| M6 | Mô phỏng (`sim`) | `sim.js` | Chưa |
+| M6 | Mô phỏng (`sim`) | `sim.js` | Làm xong 3 bàn (khúc xạ, bóng tối, động năng), route `#/sim`. Còn thiếu: nút “Ghi vào sổ thí nghiệm” (chờ M8 phòng thí nghiệm) |
 | M7 | Bàn mạch (`board`) và trình dựng (`builder`) | `board.js`, `builder.js` | Chưa |
 | M8 | Phòng thí nghiệm (`lab`) | `lab.js` | Chưa |
 | M9 | Trang đặc biệt (`special`), sheet giáo viên (`teacher`) | `special.js`, `teacher.js` | Chưa |
@@ -52,3 +52,5 @@ Nguyên tắc: không chuyển khi chưa đạt đủ tiêu chí nghiệm thu c�
   - `quang_ao` khi l = 0: bản cũ luôn ghi “đúng” cho d < f; bản mới ghi “sai” khi điều kiện không thoả.
 - Test: `test/solver.test.ts` (7 test). Trình duyệt: `/tmp/newapp/check_calc.py` không lỗi JS; phiếu giữ sau tải lại; điện thoại 390 px không tràn ngang.
 - `app/dist/` không commit (đã ignore). Bản chạy ở gốc repo không đổi.
+- M6 (2026-11-29): `lib/sim/model.ts` (toán), `lib/sim/svg.ts` (hình), `pages/Sim.tsx` (điều khiển, thả bóng, kéo vật cản), route `#/sim`. Test `test/sim.test.ts` (8 test). Trình duyệt: `/tmp/newapp/check_sim.py` không lỗi JS; kéo vật cản đúng (đã sửa lỗi giữ tham chiếu SVG cũ); thanh chọn bàn 3 cột.
+- Tổng: 55/55 test, typecheck sạch, build sạch.

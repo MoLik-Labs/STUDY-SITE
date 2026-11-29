@@ -21,6 +21,8 @@ import { chime } from './audio';
 import { type MusicKind, MUSIC_KINDS } from '../../shared/music';
 import type { Track } from './youtube';
 import { SIM_DEF, parseSim, type SimState } from './sim/model';
+import { defaultBoard, parseBoard, type CirModel } from './board/model';
+import { parseBuild, defaultBuild, type BuildModel } from './builder/model';
 
 // ---------- giao diện ----------
 export const readingStore = createStore<Reading>('physics.reading.v2', parseReading({}), parseReading);
@@ -270,3 +272,10 @@ export const useCalc = () => useStore(calcStore);
 // ---------- băng thí nghiệm (mô phỏng) ----------
 export const simStore = createStore<SimState>('physics.sim.v1', SIM_DEF, parseSim);
 export const useSim = () => useStore(simStore);
+
+// ---------- bảng mạch và trình dựng mạch ----------
+export const boardStore = createStore<CirModel>('physics.board.v1', defaultBoard(), parseBoard);
+export const useBoard = () => useStore(boardStore);
+
+export const buildStore = createStore<BuildModel>('physics.build.v1', defaultBuild(), parseBuild);
+export const useBuild = () => useStore(buildStore);

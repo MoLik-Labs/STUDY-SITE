@@ -14,6 +14,8 @@ import { Review } from './pages/Review';
 import { Exam } from './pages/Exam';
 import { Calc } from './pages/Calc';
 import { Sim } from './pages/Sim';
+import { Board } from './pages/Board';
+import { Builder } from './pages/Builder';
 import { Pomodoro } from './pages/Pomodoro';
 import { Music } from './pages/Music';
 import { Settings } from './pages/Settings';
@@ -42,6 +44,8 @@ const TITLES: Record<Route['name'], string> = {
   exam: 'Chọn mục ôn · Vật lí',
   calc: 'Máy giải · Vật lí',
   sim: 'Băng thí nghiệm · Vật lí',
+  board: 'Bảng mạch · Vật lí',
+  builder: 'Mạch tự dựng · Vật lí',
   pomodoro: 'Pomodoro · Vật lí',
   music: 'Nhạc nền · Vật lí',
   settings: 'Giao diện và dữ liệu · Vật lí',
@@ -91,6 +95,12 @@ export function App() {
       break;
     case 'sim':
       page = <Sim />;
+      break;
+    case 'board':
+      page = <Board />;
+      break;
+    case 'builder':
+      page = <Builder />;
       break;
     case 'pomodoro':
       page = <Pomodoro />;
@@ -146,6 +156,9 @@ export function App() {
             </a>
             <a href={href.sim()} aria-current={route.name === 'sim' ? 'page' : undefined}>
               Thí nghiệm
+            </a>
+            <a href={href.board()} aria-current={route.name === 'board' || route.name === 'builder' ? 'page' : undefined}>
+              Bảng mạch
             </a>
             <a href={href.pomodoro()} aria-current={route.name === 'pomodoro' ? 'page' : undefined}>
               Pomodoro

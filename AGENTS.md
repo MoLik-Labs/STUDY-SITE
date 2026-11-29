@@ -11,7 +11,10 @@ và danh sách skill đã cài sẵn trong `.agents/skills/`.
 - Phạm vi sản phẩm: **chỉ Vật lí** (`/physic/`) cùng lịch, bấm giờ, thẻ ôn và kỳ thi. Các môn khác đã gỡ; mã cũ còn trong lịch sử Git.
 - Chỉ **gói miễn phí** (Spark). Không SMS, không Blaze, không ẩn danh.
 - Chỉ làm **web**, không làm ứng dụng.
-- Giữ các phần đã đẹp và không lỗi (ví dụ Pomodoro, trang Vật lí). Không làm lại chỉ vì làm lại.
+- Viết lại (chủ dự án chốt 2026-11-29): giao diện chuyển sang **TypeScript + React + Vite**, 
+  Worker dùng **TypeScript + Hono**, trong thư mục `app/`. Bản cũ (`src/`, `site/`, `dist/`) vẫn chạy
+  cho đến khi bản mới đạt ngang bản cũ; khi chuyển, bản cũ bị gỡ bằng một PR riêng.
+  Hosting vẫn là Cloudflare Workers, dữ liệu vẫn là KV, đăng nhập vẫn là Firebase Auth, vẫn gói miễn phí.
 - Giao diện người dùng viết bằng tiếng Việt. Không lộ tên biến, mã lỗi kỹ thuật hay hướng dẫn cho quản trị viên ra trang người dùng.
 - `dist/` phải khớp với nguồn: chạy `npm run build` rồi commit `dist/` cùng nguồn. CI kiểm tra điều này.
 - Trước khi báo xong việc: `npm test` phải xanh.

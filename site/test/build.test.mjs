@@ -9,7 +9,6 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const SITE = path.resolve(HERE, '..');
 const { buildSite, routesFrom } = await import(pathToFileURL(path.join(SITE, 'build.mjs')).href);
-const { COURSES } = await import(pathToFileURL(path.join(SITE, 'src', 'courses.js')).href);
 
 let out;
 before(async () => {
@@ -17,20 +16,18 @@ before(async () => {
   await buildSite({ out });
 });
 
-test('không còn môn cũ: danh sách môn rỗng, không có trang môn nào ngoài trang chính', () => {
-  assert.equal(COURSES.length, 0, 'chỉ còn Vật lí');
-  const routes = routesFrom(COURSES).map(r => r.path);
+test('chỉ còn các trang của app: trang chủ, tài khoản, quyền riêng tư (không có trang môn cũ)', () => {
+  const routes = routesFrom().map(r => r.path);
   assert.deepEqual(routes, ['/', '/tai-khoan/', '/quyen-rieng-tu/']);
 });
-test('mỗi môn có đúng một đường dẫn; trang chủ có trong danh sách', () => {
-  const routes = routesFrom(COURSES).map(r => r.path);
-  for (const c of COURSES) assert.ok(routes.includes('/' + c.slug + '/'), c.slug);
+test('mỗi đường dẫn xuất hiện đúng một lần; trang chủ có trong danh sách', () => {
+  const routes = routesFrom().map(r => r.path);
   assert.ok(routes.includes('/'));
   assert.equal(new Set(routes).size, routes.length);
 });
 
 test('mọi trang được sinh ra và không có script inline', async () => {
-  for (const r of routesFrom(COURSES)) {
+  for (const r of routesFrom()) {
     const html = await readFile(path.join(out, r.path, 'index.html'), 'utf8');
     assert.match(html, /<script type="module" src="\/assets\/boot\.js"><\/script>/, r.path);
     assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)/, 'không script inline ở ' + r.path);

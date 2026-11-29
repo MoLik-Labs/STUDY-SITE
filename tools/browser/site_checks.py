@@ -29,8 +29,9 @@ def offline(browser):
         const names = await caches.keys(); if (!names.length) return false;
         const c = await caches.open(names[0]); const keys = await c.keys();
         return keys.length >= 10; }""", timeout=20000)
-    page.fill('input[name=title]', 'Việc làm khi mất mạng')
-    page.click('button:has-text("Thêm việc")')
+    # Form thêm việc (form.add-task); form kỳ thi cũng có input[name=title] nên phải khoá đúng form.
+    page.fill('form.add-task input[name=title]', 'Việc làm khi mất mạng')
+    page.click('form.add-task button:has-text("Thêm việc")')
     page.wait_for_timeout(300)
     ctx.set_offline(True)
     for path in OFFLINE_PATHS:

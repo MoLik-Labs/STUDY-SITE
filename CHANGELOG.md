@@ -1,7 +1,7 @@
 # Changelog
 
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), phiên bản theo [SemVer](https://semver.org/lang/vi/).
-Mọi thay đổi lớn đều có kiểm thử: `npm test` (check tĩnh + CSP + Worker + mô phỏng Workers + 1848 bước jsdom).
+Mọi thay đổi lớn đều có kiểm thử: `npm test` (dữ liệu, logic, giao diện, build, Worker, CSP, sw.js, web hướng dẫn).
 
 ## [Chưa phát hành]
 
@@ -20,9 +20,13 @@ Mọi thay đổi lớn đều có kiểm thử: `npm test` (check tĩnh + CSP +
   nhớ thì ôn sau 2, 4, 8, 16 ngày; quên thì ôn ngày mai. Thẻ lưu cùng dữ liệu kế hoạch (đồng bộ khi đăng nhập).
   Giới hạn 1000 thẻ. Logic thuần trong `site/src/logic.js`, có test.
 - Thanh điều hướng xuống dòng trên màn hình hẹp (không còn tràn ngang khi thêm mục).
-- **Chuyển backend từ Supabase sang Firebase** (Auth + Firestore). Đăng nhập bằng email (liên kết) và Google;
-  chế độ khách vẫn chạy đầy đủ. Quy tắc bảo mật ở `firestore.rules`. Hướng dẫn A–Z: `docs/FIREBASE-SETUP.md`.
+- Đăng nhập bằng Firebase Auth (email liên kết, email và mật khẩu, Google); chế độ khách vẫn chạy đầy đủ.
+  Hướng dẫn A–Z: `docs/FIREBASE-SETUP.md`.
 - Cấu hình bằng biến `FIREBASE_*` trên Worker, đọc lúc chạy (`/assets/config.js`).
+- Gỡ `site/src/courses.js` (danh sách rỗng) và các trang môn động khỏi bộ dựng; trang môn không còn được tạo.
+- `tools/browser/account_flow.py` viết lại theo API KV (trước đó mô phỏng Firestore đã lỗi thời): 24 bước, đều đạt.
+- Web hướng dẫn GitHub chuyển từ VitePress sang Astro + Starlight (`tutorial/`), triển khai bằng GitHub Pages.
+- Node 24 LTS cho CI và máy phát triển (`.nvmrc`). Hết cảnh báo EBADENGINE của `@firebase/*`.
 - Đăng nhập bằng **email + mật khẩu** (tạo tài khoản, đăng nhập, quên mật khẩu) là cách chính; liên kết qua email và Google là phương án phụ.
 - App Check (reCAPTCHA v3), bật qua biến tuỳ chọn `FIREBASE_APPCHECK_SITE_KEY`. Không bật Enforce trong mã; hướng dẫn ở `docs/FIREBASE-SETUP.md` mục 6.4.
 - Danh sách máy chủ Firebase/reCAPTCHA cho CSP nằm trong `site/firebase-origins.json`, dùng chung cho trang chính và trang Vật lí. Trước đó meta CSP của Vật lí chỉ cho `'self'`, nên mọi kết nối Firebase từ `/physic/` đều bị chặn.

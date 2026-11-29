@@ -23,12 +23,12 @@ const SITE_EXTERNAL = ['./config.js'];
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-export function routesFrom(courses) {
+// Các trang của app. Chỉ còn Vật lí (/physic/ do src/build.py tạo), nên không có trang môn động.
+export function routesFrom() {
   return [
     { path: '/', title: 'Kế hoạch học — lịch tuần và môn học', desc: 'Lịch tuần, việc cần làm và các môn học tự tạo.', page: 'planner' },
     { path: '/tai-khoan/', title: 'Tài khoản — Kế hoạch học', desc: 'Đăng nhập để đồng bộ kế hoạch học, hoặc dùng ở chế độ khách.', page: 'account' },
     { path: '/quyen-rieng-tu/', title: 'Quyền riêng tư — Kế hoạch học', desc: 'Dữ liệu nào được lưu, lưu ở đâu, và cách xoá.', page: 'privacy' },
-    ...courses.map(c => ({ path: '/' + c.slug + '/', title: c.name + ' — Kế hoạch học', desc: c.summary, page: 'course:' + c.slug })),
   ];
 }
 
@@ -154,9 +154,8 @@ async function buildId(out) {
 }
 
 export async function buildSite({ out = DEFAULT_OUT } = {}) {
-  const { COURSES } = await import(pathToFileURL(path.join(SRC, 'courses.js')).href);
   const shell = await readFile(path.join(HERE, 'shell.html'), 'utf8');
-  const routes = routesFrom(COURSES);
+  const routes = routesFrom();
   const version = JSON.parse(await readFile(path.join(ROOT, 'package.json'), 'utf8')).version;
 
   await rm(out, { recursive: true, force: true });

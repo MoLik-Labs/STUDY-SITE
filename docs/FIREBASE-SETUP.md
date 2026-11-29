@@ -104,6 +104,11 @@ Giới hạn Firebase theo tài liệu chính thức (kiểm tra 2026-10-20). Gi
 Khi hết lượt ghi KV trong ngày, đồng bộ báo lỗi và dữ liệu vẫn giữ trên máy. Lần đồng bộ sau sẽ thử lại.
 Nếu nhiều người dùng cùng lúc, cân nhắc gói Workers trả phí (ghi KV cao hơn nhiều).
 
+**Quy mô đang dùng: gia đình và ít bạn bè, dưới 10 người.** Với quy mô này, giới hạn KV đủ dùng: mỗi người đồng bộ
+vài chục lần mỗi ngày, mỗi lần là một lần ghi, nên cả nhóm vẫn dưới 1.000 lượt ghi mỗi ngày. Điểm cần lưu ý là
+**liên kết email: 5 email mỗi ngày cho cả dự án**. Vì vậy khuyến nghị mọi người đăng nhập bằng Google (không giới hạn
+theo cách này), chỉ dùng email khi không có tài khoản Google.
+
 Số giới hạn Auth là dự án chung: một ngày hết lượt thì mọi người đăng nhập bằng email đều chờ đến ngày mai.
 Thông báo cho người dùng là: "Hết lượt gửi email hôm nay trên gói miễn phí. Thử lại ngày mai."
 

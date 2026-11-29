@@ -25,8 +25,8 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          # Astro 7 cần Node ≥ 22.23.4; '22' lấy bản 22.x mới nhất.
-          node-version: '22'
+          # Node 24 (LTS): Astro 7 cần ≥ 22.23.4; @firebase/* cần ≥ 24.12 (không còn cảnh báo engine).
+          node-version: '24'
           cache: npm
 
       - name: Cài đặt

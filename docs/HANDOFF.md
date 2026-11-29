@@ -2,30 +2,32 @@
 
 ## Trạng thái
 
-- **Đã deploy qua merge** (sau khi PR #9 được merge vào `main`): site mới trong `site/`,
-  bản Vật lí tại `/physic/`, đăng nhập email/Google, đồng bộ, offline, trang tài khoản và
-  quyền riêng tư.
-- Kiểm thử: `npm test` (60 bước site), `tools/browser/account_flow.py` (62 bước, 390 và 1440),
-  `tools/browser/site_checks.py` (offline và Vật lí).
-- Lighthouse (Chromium 131, máy chủ thử không nén): mobile 97 / 98 / 100 / 100 và desktop
-  98 / 98 / 100 / 100 (performance, accessibility, best-practices, SEO).
+- **Ứng dụng**: chỉ còn Vật lí (`/physic/`) và kế hoạch học (`/`), đăng nhập (Firebase Auth), đồng bộ
+  qua API v1 trên Cloudflare Workers với dữ liệu lưu trong Cloudflare KV, offline qua Service Worker.
+- **Web hướng dẫn**: Astro + Starlight trong `tutorial/`, 12 chương, Pages qua `.github/workflows/pages.yml`.
+  PR #12 đang mở.
+- **Kiểm thử** (Node 24, như CI):
+  - `npm test`: toàn bộ kiểm thử đơn vị và tích hợp (dữ liệu, logic, giao diện, build, Worker, CSP, sw.js, web hướng dẫn).
+  - `tools/browser/account_flow.py` (24 bước, trình duyệt thật, SDK giả): đẩy, kéo, xung đột, đăng xuất, xoá tài khoản, xoá dữ liệu học, thông báo lỗi.
+  - `tools/browser/site_checks.py`: offline qua Service Worker, bản Vật lí ở 390px và 1440px.
+- **Đã kiểm thử ngoài sandbox**: chưa. Đăng nhập thật, Worker và KV thật, và Pages thật chưa chạy.
 
 ## Việc còn mở
 
-1. **Cấu hình Firebase** (người dùng, console): xem `docs/FIREBASE-SETUP.md`. Gồm authorized domains, bật Email link và Google, triển khai `firestore.rules`, và biến `FIREBASE_*` trên Worker.
-   Trước đó đăng nhập không hoạt động, nhưng chế độ khách vẫn chạy.
-2. **Kiểm thử RLS với người dùng thật** (chưa làm; mọi kiểm thử đám mây dùng mock).
-3. **Khoá đã lộ trong output công cụ** trong quá trình làm việc: xoay vòng service_role
-   và secret key trong dashboard.
-4. **Tài liệu chưa xác minh** (`verified: false`): OpenStax Econ 2e, MIT 14.382/14.387,
-   BPP, Linguahouse, Mandarin Corner, BBC, ChinesePod, và các mục OpenLearn. Hai môn tiếng
-   Trung đọc-viết và nói đang dùng chung OpenLearn, cần xem lại.
-5. **Dọn `src/`**: module app cũ (lịch cũ, trường học, sổ điểm, thẻ, trò chơi, nhạc) vẫn
-   nằm trong `src/`, làm nguồn cho Vật lí. Cần tách `src/physics/` riêng rồi xoá phần còn lại.
-6. **CLS mobile 0.106** (ngưỡng tốt là 0.1). Nguyên nhân chưa khoanh vùng. Lighthouse vẫn 97.
-7. **Heading-order** (accessibility 98): một mục trong trang tài khoản có h3 sau h2.
-8. **CSP của site** dùng chung chuỗi băm của Vật lí. Muốn siết `script-src 'self'` thì
-   phải đưa script inline của Vật lí ra file ngoài.
+1. **Bật GitHub Pages** (người dùng): Settings → Pages → Source: **GitHub Actions**. Token của trợ lý không bật được qua API,
+   nên `configure-pages` báo lỗi cho đến khi bật tay.
+2. **Tạo KV namespace `DATA`** trên Cloudflare (miễn phí) và điền `id` vào `wrangler.jsonc` (khối đang comment).
+   Cần đăng nhập Cloudflare, trợ lý không có thông tin đăng nhập.
+3. **Cấu hình Firebase** (console, miễn phí): authorized domains, bật Email link và Google, biến `FIREBASE_*` trên Worker.
+   Hướng dẫn từng bước: `docs/FIREBASE-SETUP.md`.
+4. **Kiểm thử đăng nhập và KV thật** sau khi làm 1–3: đăng nhập email và Google, đồng bộ hai thiết bị, xoá tài khoản.
+5. **Dữ liệu Firebase cũ**: đã chọn bỏ và bắt đầu lại. Chưa xác nhận rõ không còn người dùng thật nào; cần xác nhận trước khi xoá hẳn.
+6. **Đo lại Lighthouse** sau các thay đổi giao diện. Số đo cũ (mobile CLS 0.106) thuộc bản trước.
+7. **Heading-order** (accessibility): một mục trong trang tài khoản có h3 sau h2. Chưa sửa.
+8. **CSP** dùng chung chuỗi băm của Vật lí. Muốn siết `script-src 'self'` thì đưa script inline của Vật lí ra file ngoài.
+9. **Dọn `src/`**: module cũ vẫn là nguồn của Vật lí. Cần tách `src/physics/` rồi xoá phần còn lại.
+10. **`docs/COURSE-RESOURCES.md`** mô tả tài liệu của các môn đã gỡ; có thể xoá khi không cần làm lịch sử.
+11. **Cảnh báo build** `Could not render /404`: vô hại (404.html đúng), còn do route nội bộ của Starlight.
 
 ## Lệnh
 

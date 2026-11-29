@@ -17,6 +17,8 @@ Chế độ khách dùng đầy đủ, không cần tài khoản. Dữ liệu kh
 
 ## Lệnh
 
+Cần Node 24 LTS (xem `.nvmrc`). CI dùng cùng phiên bản.
+
 ```bash
 npm ci                 # cài đặt; hook prepare dựng dist/
 npm run build          # node site/build.mjs → dist/
@@ -48,7 +50,7 @@ Chi tiết: `docs/FIREBASE-SETUP.md`, `docs/CLOUDFLARE.md`.
 site/              khung site mới (nguồn của mọi trang ngoài Vật lí)
   build.mjs        dựng dist/ (site + /physic/ + _headers + sw.js + _worker.mjs)
   worker.template.js  Worker: /__version và /assets/config.js
-  src/             app.js, cloud.js, logic.js, store.js, boot.js, courses.js, sw.template.js
+  src/             app.js, cloud.js, logic.js, store.js, boot.js, sw.template.js
   test/            node:test (logic, giao diện, build, Worker) và máy chủ thử
 src/               mã nguồn Vật lí (build.py --physics-only) và module dùng chung
 dist/              đầu ra đã commit (CI kiểm tra khớp với nguồn)
@@ -59,5 +61,5 @@ tutorial/          web hướng dẫn GitHub (Astro + Starlight): src/content/do
 
 ## Ghi chú
 
-- Chỉ còn Vật lí trong app. `site/src/courses.js` là danh sách rỗng; mã của 7 môn cũ còn trong lịch sử Git.
+- Chỉ còn Vật lí trong app. Mã của các môn cũ đã gỡ khỏi cây làm việc; còn trong lịch sử Git.
 - `src/` chứa mã Vật lí và các module dùng chung. Việc dọn sâu nằm trong `docs/HANDOFF.md`.

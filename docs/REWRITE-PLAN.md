@@ -1,3 +1,6 @@
+> **Lưu trữ (2026-11-28):** tài liệu này ghi kế hoạch của giai đoạn Firebase Firestore, đã lỗi thời.
+> Trạng thái hiện tại xem `docs/HANDOFF.md`; kiến trúc hiện tại xem `docs/API.md` và `docs/FIREBASE-SETUP.md`.
+
 # Kế hoạch viết lại: giao diện và backend
 
 Nhánh: `arena/16228fa4-study-site` (PR #10 vào `main`).

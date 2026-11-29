@@ -58,3 +58,11 @@ function subscribe(cb: () => void) {
 export function useDone(): DoneMap {
   return useSyncExternalStore(subscribe, () => snapshot, () => ({}));
 }
+
+/** Thay toàn bộ tiến độ (dùng khi nhập tệp sao lưu). Chỉ nhận khoá dạng "day.session" và giá trị true. */
+export function replaceDone(next: Readonly<Record<string, unknown>>): number {
+  const clean: Record<string, true> = {};
+  for (const [k, v] of Object.entries(next)) if (v === true && /^\d+\.\d+$/.test(k)) clean[k] = true;
+  emit(clean);
+  return Object.keys(clean).length;
+}

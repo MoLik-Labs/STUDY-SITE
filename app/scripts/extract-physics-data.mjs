@@ -65,7 +65,18 @@ if (problems.length) {
   process.exit(1);
 }
 
-const out = {
+// Giải mã thực thể HTML trong chuỗi văn bản thuần (không có thẻ). Chuỗi có thẻ (công thức,
+// ghi chú chỉ số trên/dưới) giữ nguyên vì đó là HTML có chủ ý.
+const ENTITIES = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&nbsp;': ' ' };
+const decodePlain = str => (/<[a-zA-Z/]/.test(str) ? str : str.replace(/&(amp|lt|gt|quot|nbsp);|&#39;/g, m => ENTITIES[m]));
+const walk = v => {
+  if (typeof v === 'string') return decodePlain(v);
+  if (Array.isArray(v)) return v.map(walk);
+  if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+  return v;
+};
+
+const out = walk({
   who: d.WHO,
   topics: d.TOPICS,
   phases: d.PHASES,
@@ -74,7 +85,7 @@ const out = {
   lectures: LIB,
   papers: d.PAPER_BANK,
   paperKinds: d.PAPER_KINDS,
-};
+});
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, JSON.stringify(out) + '\n');
 console.log(`physics data: ${DAYS.length} ngày, 52 ca, ${LIB.length} bài giảng, ${d.PAPER_BANK.length} đề → ${OUT.replace(ROOT + '/', '')}`);

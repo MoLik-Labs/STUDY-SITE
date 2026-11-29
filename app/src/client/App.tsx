@@ -1,12 +1,20 @@
 import { useEffect, useState } from 'react';
 import { parseRoute, href, type Route } from './router';
 import { useDone } from './progress';
+import { useReading, resumePomo } from './lib/stores';
+import { applyReading } from './lib/theme';
+import { PomoDock } from './components/PomoDock';
 import { Hub } from './pages/Hub';
 import { Day } from './pages/Day';
 import { Lesson } from './pages/Lesson';
 import { Library } from './pages/Library';
 import { Papers } from './pages/Papers';
 import { Notes } from './pages/Notes';
+import { Review } from './pages/Review';
+import { Exam } from './pages/Exam';
+import { Pomodoro } from './pages/Pomodoro';
+import { Music } from './pages/Music';
+import { Settings } from './pages/Settings';
 
 function useRoute(): Route {
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
@@ -28,12 +36,21 @@ const TITLES: Record<Route['name'], string> = {
   library: 'Thư viện bài giảng · Vật lí',
   papers: 'Ngân hàng đề · Vật lí',
   notes: 'Sổ tay công thức · Vật lí',
+  review: 'Ôn cấp tốc · Vật lí',
+  exam: 'Chọn mục ôn · Vật lí',
+  pomodoro: 'Pomodoro · Vật lí',
+  music: 'Nhạc nền · Vật lí',
+  settings: 'Giao diện và dữ liệu · Vật lí',
   notfound: 'Không tìm thấy · Vật lí',
 };
 
 export function App() {
   const route = useRoute();
   const done = useDone();
+  const reading = useReading();
+
+  useEffect(() => applyReading(reading), [reading]);
+  useEffect(() => resumePomo(), []);
 
   useEffect(() => {
     document.title = TITLES[route.name];
@@ -58,6 +75,21 @@ export function App() {
       break;
     case 'notes':
       page = <Notes />;
+      break;
+    case 'review':
+      page = <Review />;
+      break;
+    case 'exam':
+      page = <Exam />;
+      break;
+    case 'pomodoro':
+      page = <Pomodoro />;
+      break;
+    case 'music':
+      page = <Music />;
+      break;
+    case 'settings':
+      page = <Settings />;
       break;
     default:
       page = (
@@ -93,12 +125,28 @@ export function App() {
             <a href={href.notes()} aria-current={route.name === 'notes' ? 'page' : undefined}>
               Công thức
             </a>
+            <a href={href.review()} aria-current={route.name === 'review' ? 'page' : undefined}>
+              Ôn cấp tốc
+            </a>
+            <a href={href.exam()} aria-current={route.name === 'exam' ? 'page' : undefined}>
+              Chọn mục ôn
+            </a>
+            <a href={href.pomodoro()} aria-current={route.name === 'pomodoro' ? 'page' : undefined}>
+              Pomodoro
+            </a>
+            <a href={href.music()} aria-current={route.name === 'music' ? 'page' : undefined}>
+              Nhạc
+            </a>
+            <a href={href.settings()} aria-current={route.name === 'settings' ? 'page' : undefined}>
+              Giao diện
+            </a>
           </nav>
         </div>
       </header>
       <main id="main" className="main">
         {page}
       </main>
+      <PomoDock />
       <footer className="foot">
         <span>Dữ liệu nằm trong trình duyệt của bạn. Chạy được khi không có mạng sau lần tải đầu.</span>
       </footer>

@@ -42,3 +42,6 @@ tutorial/dist/
 
 # web hướng dẫn (Astro + Starlight): cache
 tutorial/.astro/
+
+# app/ (bản viết lại TypeScript + Hono + React): dist là sản phẩm build, chưa dùng để deploy.
+app/dist/

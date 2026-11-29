@@ -1,6 +1,5 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { mkdtemp, readFile, readdir, stat } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -37,30 +36,46 @@ test('mọi trang được sinh ra và không có script inline', async () => {
   await stat(path.join(out, '404.html'));
 });
 
+// Bản Vật lí là nhiều tệp: index.html (khung), app.css, js/NN-*.js. Các kiểm tra nội dung đọc toàn bộ JS.
+async function physicJs() {
+  const dir = path.join(out, 'physic', 'js');
+  const files = (await readdir(dir)).filter(f => f.endsWith('.js')).sort();
+  const parts = await Promise.all(files.map(f => readFile(path.join(dir, f), 'utf8')));
+  return parts.join('\n');
+}
+
 test('bản Vật lí có tại /physic/ và chỉ chứa phần vật lí', async () => {
   const html = await readFile(path.join(out, 'physic', 'index.html'), 'utf8');
-  assert.match(html, /<title>Vật lí — Học mọi thứ<\/title>/);
-  assert.ok(html.includes('#/physics'), 'điểm vào mở #/physics');
-  // Kiểm tra mã JavaScript (không phải CSS dùng chung): không có module trường học, lịch, trò chơi, nhạc.
+  assert.match(html, /<title>Vật lí<\/title>/);
+  const js = await physicJs();
+  assert.ok(js.includes('#/physics'), 'điểm vào mở #/physics');
+  // Không kéo theo module trường học, lịch, trò chơi, nhạc.
   for (const fn of ['function seedLessons', 'function gdState', 'function schedState', 'function wkMonday', 'function pomoState', 'function gmState', 'function musicState']) {
-    assert.ok(!html.includes(fn), 'không kéo theo: ' + fn);
+    assert.ok(!js.includes(fn), 'không kéo theo: ' + fn);
   }
   for (const f of ['be-vietnam-pro-latin-400-normal.woff2']) {
     await stat(path.join(out, 'physic', 'fonts', f));
   }
 });
 
-test('mọi khối inline của /physic/ có hash trong CSP header', async () => {
+test('bản Vật lí tách thành nhiều tệp: khung HTML nhỏ, CSS và JS là tệp riêng', async () => {
   const html = await readFile(path.join(out, 'physic', 'index.html'), 'utf8');
+  assert.ok(html.length < 40_000, 'khung HTML nhỏ: ' + html.length);
+  assert.match(html, /<link rel="stylesheet" href="app\.css">/);
+  const scripts = [...html.matchAll(/<script src="(js\/[^"]+)"><\/script>/g)].map(m => m[1]);
+  assert.ok(scripts.length >= 5, 'có nhiều tệp JS: ' + scripts.length);
+  for (const rel of scripts) await stat(path.join(out, 'physic', rel));
+  await stat(path.join(out, 'physic', 'app.css'));
+});
+
+test('bản Vật lí không còn khối inline; script-src chỉ cho phép nguồn của trang', async () => {
+  const html = await readFile(path.join(out, 'physic', 'index.html'), 'utf8');
+  assert.doesNotMatch(html, /<script>/, 'không có <script> nội tuyến');
+  assert.doesNotMatch(html, /<style>/, 'không có <style> nội tuyến');
   const headers = await readFile(path.join(out, '_headers'), 'utf8');
   const scriptSrc = /script-src ([^;]+)/.exec(headers)[1];
   assert.doesNotMatch(scriptSrc, /unsafe-inline/, 'script không có unsafe-inline');
-  const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
-  assert.ok(inline.length >= 5, 'có các khối inline của từng module: ' + inline.length);
-  for (const code of inline) {
-    const hash = "'sha256-" + createHash('sha256').update(code, 'utf8').digest('base64') + "'";
-    assert.ok(scriptSrc.includes(hash), 'thiếu hash cho một khối inline');
-  }
+  assert.match(scriptSrc, /'self'/);
 });
 
 test('CSP header: chống nhúng khung; ngoài YouTube và Firebase/Google không có domain nào khác', async () => {

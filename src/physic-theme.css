@@ -1,0 +1,137 @@
+/* =========================================================
+   GIAO DIỆN VẬT LÍ · lớp tinh chỉnh cuối cùng
+   ---------------------------------------------------------
+   Đặt sau app.css. Mục tiêu: nền giấy, chữ mực, một màu nhấn trầm,
+   nhãn viết thường không in hoa, ít viền và ít khối đậm. Lớp này chỉ
+   ghi đè; không thêm phụ thuộc nào.
+   ========================================================= */
+
+:root {
+  --accent: #5a4636;
+  --accent-soft: #ebe5da;
+  --heat4: #5a4636;
+  --green: #4d6b57;
+}
+
+/* Nhãn: viết thường, cỡ đọc được, không mono và không giãn chữ. */
+.kicker {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ink-3);
+}
+
+/* Thanh trên: một đường kẻ mảnh, không khối đen; bỏ dòng phụ đề. */
+.topbar { border-top: 0; border-bottom: 1px solid var(--rule); }
+.brand span { display: none; }
+.tb-btn { letter-spacing: 0; text-transform: none; font-size: 13px; }
+
+/* Khung hub. */
+.hub {
+  max-width: 920px;
+  margin: 0 auto;
+  padding: 40px 22px 96px;
+}
+.hub-head h1 {
+  font-family: var(--serif);
+  font-size: 34px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0 0 6px;
+}
+.hub-sub { margin: 0; color: var(--ink-3); font-size: 15px; }
+.hub-bar { height: 3px; background: var(--rule); margin: 18px 0 28px; }
+.hub-bar i { display: block; height: 100%; background: var(--ink-2); }
+
+.hub-next {
+  display: block;
+  padding: 18px 20px;
+  border: 1px solid var(--rule);
+  background: var(--card);
+  margin-bottom: 40px;
+}
+.hub-next:hover { border-color: var(--ink-3); }
+.hub-next-done { font-size: 15px; color: var(--ink-3); }
+.hub-label { display: block; font-size: 13px; color: var(--ink-3); }
+.hub-next-t { display: block; font-family: var(--serif); font-size: 20px; margin-top: 4px; }
+
+.hub-sec { margin-bottom: 40px; }
+.hub-sec h2 { font-size: 15px; font-weight: 600; margin: 0 0 14px; }
+
+/* Giai đoạn: mỗi dòng một giai đoạn, thanh tiến độ mảnh. */
+.hub-phases { list-style: none; margin: 0; padding: 0; }
+.hub-phase {
+  display: grid;
+  grid-template-columns: 110px 1fr 56px;
+  gap: 4px 16px;
+  align-items: baseline;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+}
+.hub-phase-k { font-weight: 600; font-size: 14px; }
+.hub-phase-d { color: var(--ink-2); font-size: 14px; }
+.hub-phase-n { color: var(--ink-3); text-align: right; font-variant-numeric: tabular-nums; font-size: 14px; }
+.hub-phase-bar { grid-column: 2 / 4; height: 3px; background: var(--rule); }
+.hub-phase-bar i { display: block; height: 100%; background: var(--ink-2); }
+
+/* Công cụ: lưới nhóm, không màu nền. */
+.hub-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 28px 32px;
+}
+.hub-group h3 { font-size: 13px; font-weight: 600; color: var(--ink-3); margin: 0 0 4px; }
+.hub-group ul { list-style: none; margin: 0; padding: 0; }
+.hub-group li { border-top: 1px solid var(--rule); }
+.hub-group a { display: block; padding: 10px 0; }
+.hub-group a:hover .hub-name { text-decoration: underline; text-underline-offset: 3px; }
+.hub-name { display: block; font-weight: 600; font-size: 15px; }
+.hub-need { display: block; font-size: 13px; color: var(--ink-3); margin-top: 2px; line-height: 1.45; }
+
+/* Hai cột dưới. */
+.hub-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 32px;
+}
+.hub-big { font-family: var(--serif); font-size: 40px; margin: 0 0 6px; }
+.hub-big span { font-size: 20px; color: var(--ink-3); }
+.hub-note { font-size: 14px; color: var(--ink-3); margin: 0 0 10px; }
+.hub-link { font-size: 14px; font-weight: 600; }
+.hub-weak { list-style: none; margin: 0; padding: 0; }
+.hub-weak li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--rule);
+  font-size: 14px;
+}
+.hub-weak-r { color: var(--ink-3); white-space: nowrap; }
+
+@media (max-width: 640px) {
+  .hub { padding: 28px 16px 72px; }
+  .hub-head h1 { font-size: 28px; }
+  .hub-phase { grid-template-columns: 1fr 48px; }
+  .hub-phase-k { grid-column: 1 / 3; }
+  .hub-phase-d { grid-column: 1 / 2; }
+  .hub-phase-bar { grid-column: 1 / 3; }
+}
+
+/* Thanh bên: chỉ giữ lộ trình 52 ca và khung tiến độ. Khối "Học hôm nay" (đen),
+   khung "Lớp 9" của trường học và các chip trùng với trang chủ được ẩn. */
+.rail-study,
+.rail-school,
+.rail-nav { display: none !important; }
+
+/* Nhãn trong thanh bên: chữ thường, không mono, không giãn chữ. */
+.rail-h,
+.rail-phase,
+.rail-prog {
+  font-family: var(--sans);
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+}

@@ -1,0 +1,17 @@
+// Cấu hình Cloudflare Workers cho bản mới (app/). Tên khác bản đang chạy (foxfocus)
+// để deploy thử không ghi đè production. Chuyển sản phẩm: đổi "name" hoặc chuyển route sau khi đạt ngang bản cũ.
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "name": "study-physics",
+  "main": "./worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "observability": { "enabled": true }
+  // KV cho tiến độ đồng bộ (bước sau): npx wrangler kv namespace create DATA, rồi thêm
+  // "kv_namespaces": [{ "binding": "DATA", "id": "<id>" }]
+}

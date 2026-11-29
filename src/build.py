@@ -7,7 +7,7 @@ Bản dựng phục vụ Cloudflare Pages:
   · ghi _headers (bảo mật + cache) và _redirects (SPA/router bằng hash)
 Chạy:  python3 src/build.py
 """
-import hashlib, io, os, re, sys
+import hashlib, io, os, re, shutil, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -16,7 +16,7 @@ VERSION = '12.0'          # khớp package.json; sinh ra meta và APP_VERSION c�
 # --physics-only: dựng riêng phần Vật lí để đặt tại /physic/ của site.
 # Chỉ giữ các module vật lí và lõi cần thiết; không có lịch, trường học, nhạc.
 PHYSICS_ONLY = '--physics-only' in sys.argv
-PHYSICS_KEEP = {'data', 'content', 'prefs', 'core', 'explore', 'physics'}
+PHYSICS_KEEP = {'data', 'content', 'prefs', 'core', 'explore', 'physics', 'lab'}
 
 def arg(flag, default):
     """--flag giá-trị, hoặc chỉ --flag (dùng giá trị mặc định)."""
@@ -175,15 +175,20 @@ if PHYSICS_ONLY:
     # đặt...) đưa về #/physics. Trình nghe được gắn trước app.js nên chặn được
     # cả việc app vẽ trang cũ. Lần đầu dùng replaceState (không sinh sự kiện).
     ENTRY_JS = r"""(function(){
-var OK=/^#\/(physics|account|solve|build|builder|sim|calc|flash|qa|discover|papers|exam|review|stats|library|notes|read|lesson)(\/|\?|$)/;
+var OK=/^#\/(physics|account|solve|special|calc|build|builder|sim|lab|sheet|flash|qa|discover|papers|exam|review|stats|library|notes|lesson|day)(\/|\?|$)/;
 if(!OK.test(location.hash||'')){history.replaceState(null,'',location.pathname+'#/physics');}
 window.addEventListener('hashchange',function(e){
   if(!OK.test(location.hash||'')){e.stopImmediatePropagation();location.hash='#/physics';}
 },true);
 })();"""
-    MODULES = [('ĐIỂM VÀO VẬT LÍ', 'core', [('điểm vào', ENTRY_JS)])] + [
+    # phys-util chỉ có trong bản Vật lí: bản đầy đủ đã có uiConfirm ở study.js,
+    # thêm vào đó sẽ khai báo trùng trong cùng một phạm vi toàn cục.
+    MODULES = [('ĐIỂM VÀO VẬT LÍ', 'core', [('điểm vào', ENTRY_JS)]),
+               ('TIỆN ÍCH VẬT LÍ', 'core', [('tiện ích', SRC('phys-util.js'))])] + [
         m for m in MODULES if m[1] in PHYSICS_KEEP]
-    PAGE_TITLE = 'Vật lí — Học mọi thứ'
+    PAGE_TITLE = 'Vật lí'
+    PAGE_DESC = ('Vật lí: lộ trình 52 ca, máy giải đề, đọc đề, bảng mạch, mô phỏng, '
+                 'phòng thí nghiệm, công thức và luyện đề. Chạy trong trình duyệt, dữ liệu nằm trong máy bạn.')
     FOOT_LEAD = ('<b>Vật lí</b> — chạy hoàn toàn trong trình duyệt, '
                  'dữ liệu nằm trong máy bạn.')
 else:
@@ -311,6 +316,39 @@ html = f"""<!doctype html>
 </html>
 """
 
+# ================================================================ bản Vật lí: tách tệp
+# Thay vì một index.html ~900 KB có mọi <script>/<style> nội tuyến, bản Vật lí
+# ghi CSS thành app.css và mỗi module thành một tệp js/NN-slug.js, đặt cạnh
+# index.html. Lợi ích: trình duyệt cache từng tệp, lỗi trỏ đúng tệp, khung HTML
+# nhỏ và dễ đọc. Đổi lại: không còn khối inline nào, nên CSP script-src chỉ cần
+# 'self' (không cần băm từng khối).
+if PHYSICS_ONLY:
+    out_dir = os.path.dirname(OUT)
+    shutil.rmtree(os.path.join(out_dir, 'js'), ignore_errors=True)
+    os.makedirs(os.path.join(out_dir, 'js'), exist_ok=True)
+    # Giao diện: CSS chung + lớp tinh chỉnh riêng của Vật lí (physic-theme.css) đặt sau cùng.
+    io.open(os.path.join(out_dir, 'app.css'), 'w', encoding='utf-8').write(
+        css + '\n\n' + SRC('physic-theme.css'))
+    html = html.replace('<style>' + css + '</style>', '<link rel="stylesheet" href="app.css">')
+    # Mỗi module một tệp; thứ tự nạp giữ nguyên như MODULES (tệp đánh số theo vị trí).
+    tags = []
+    for i, ((label, slug, _parts), (_lbl, code)) in enumerate(zip(MODULES, SCRIPTS)):
+        name = 'js/%02d-%s.js' % (i, slug)
+        io.open(os.path.join(out_dir, name), 'w', encoding='utf-8').write(code)
+        tags.append('<!-- %s -->\n<script src="%s"></script>' % (label, name))
+    html = html.replace(scripts_html, '\n\n'.join(tags))
+    script_hashes = ''   # không còn khối inline nào để băm
+    # Mô tả và chân trang: bản đầy đủ nói về trường học, bản này chỉ nói về Vật lí.
+    html = re.sub(r'<meta name="description" content="[^"]*">',
+                  '<meta name="description" content="%s">' % PAGE_DESC.replace('"', '&quot;'), html, count=1)
+    html = re.sub(r'<meta property="og:title" content="[^"]*">',
+                  '<meta property="og:title" content="Vật lí — lộ trình, luyện đề, mạch điện">', html, count=1)
+    html = re.sub(r'<meta property="og:description" content="[^"]*">',
+                  '<meta property="og:description" content="%s">' % PAGE_DESC.replace('"', '&quot;'), html, count=1)
+    html = re.sub(r'<span>Thẻ ghi nhớ[^<]*</span>',
+                  '<span>Luyện đề · thẻ ghi nhớ · phòng thí nghiệm · dùng được offline.</span>', html, count=1)
+    html = re.sub(r'<a href="#/about">giới thiệu</a>\s*<em>·</em>\s*', '', html, count=1)
+
 # BUILD_ID = băm của nội dung cuối (bỏ phần tự tham chiếu) — dùng cho ?v= và /__version
 build_id = hashlib.sha256(html.encode('utf-8')).hexdigest()[:12]
 
@@ -326,7 +364,7 @@ build_id = hashlib.sha256(html.encode('utf-8')).hexdigest()[:12]
 #     vẫn giữ 'unsafe-inline' để giao diện không vỡ trên trình duyệt cũ.
 csp = '; '.join([
     "default-src 'self'",
-    "script-src 'self' " + SCRIPT_ORIGINS + ' ' + script_hashes,
+    "script-src 'self' " + SCRIPT_ORIGINS + (' ' + script_hashes if script_hashes else ''),
     "style-src 'self' 'unsafe-inline'",
     "style-src-elem 'self' " + style_hash,
     "style-src-attr 'unsafe-inline'",

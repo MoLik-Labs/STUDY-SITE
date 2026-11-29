@@ -215,7 +215,10 @@ function renderSpecial() {
 
   /* formula ladder state lives in the study store so it shares the
      same Leitner boxes as the flashcard system */
-  const S = studyState();
+  /* `state.study` is the persisted store key (see SAFE_KEYS in store.js), so the
+     ladder keeps its progress across reloads. Read here directly: the old
+     accessor lived in study.js, which the physics build does not ship. */
+  const S = (state.study = state.study || {});
   S.specialBox = S.specialBox || {};
 
   $('#main').innerHTML = `<section class="wrap wide sy-page">

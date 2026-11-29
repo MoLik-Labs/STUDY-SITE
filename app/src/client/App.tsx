@@ -14,6 +14,7 @@ import { Review } from './pages/Review';
 import { Exam } from './pages/Exam';
 import { Calc } from './pages/Calc';
 import { Sim } from './pages/Sim';
+import { Lab } from './pages/Lab';
 import { Board } from './pages/Board';
 import { Builder } from './pages/Builder';
 import { Pomodoro } from './pages/Pomodoro';
@@ -44,6 +45,7 @@ const TITLES: Record<Route['name'], string> = {
   exam: 'Chọn mục ôn · Vật lí',
   calc: 'Máy giải · Vật lí',
   sim: 'Băng thí nghiệm · Vật lí',
+  lab: 'Phòng thí nghiệm · Vật lí',
   board: 'Bảng mạch · Vật lí',
   builder: 'Mạch tự dựng · Vật lí',
   pomodoro: 'Pomodoro · Vật lí',
@@ -95,6 +97,9 @@ export function App() {
       break;
     case 'sim':
       page = <Sim />;
+      break;
+    case 'lab':
+      page = <Lab />;
       break;
     case 'board':
       page = <Board />;
@@ -157,6 +162,9 @@ export function App() {
             <a href={href.sim()} aria-current={route.name === 'sim' ? 'page' : undefined}>
               Thí nghiệm
             </a>
+            <a href={href.lab()} aria-current={route.name === 'lab' ? 'page' : undefined}>
+              Phòng thí nghiệm
+            </a>
             <a href={href.board()} aria-current={route.name === 'board' || route.name === 'builder' ? 'page' : undefined}>
               Bảng mạch
             </a>
@@ -172,7 +180,7 @@ export function App() {
           </nav>
         </div>
       </header>
-      <main id="main" className="main">
+      <main id="main" className={route.name === 'lab' ? 'main main-wide' : 'main'}>
         {page}
       </main>
       <PomoDock />

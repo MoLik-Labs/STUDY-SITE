@@ -129,3 +129,33 @@ export function parseSim(raw: unknown): SimState {
     s: num('s', 0, 50),
   };
 }
+
+/** Dòng ghi vào sổ thí nghiệm cho trạng thái hiện tại của băng (port từ sim.js). */
+export function simRecordCells(S: SimState): string[] {
+  if (S.st === 'refr') {
+    const s2 = (S.n1 * Math.sin((S.th1 * Math.PI) / 180)) / S.n2;
+    return [
+      'khúc xạ · n₁=' + simNum(S.n1, 2) + ' · n₂=' + simNum(S.n2, 2),
+      'i=' + simNum(S.th1, 0) + '°',
+      s2 <= 1 ? 'r=' + simNum((Math.asin(s2) * 180) / Math.PI, 1) + '°' : 'phản xạ toàn phần',
+    ];
+  }
+  if (S.st === 'shadow') {
+    const g = shadowGeom(S);
+    return [
+      'bóng · nguồn ' + simNum(S.rs, 0) + ' px',
+      'vật ở ' + simNum(S.xo, 0),
+      'bóng tối=' + simNum((g.umB - g.umT) * SHADOW.scale, 1) + ' cm',
+      'nửa tối=' + simNum((g.penB - g.penT) * SHADOW.scale, 1) + ' cm',
+    ];
+  }
+  const p = energySolve(S);
+  const st = p.stateAt(clamp(S.s, 0, p.sStop));
+  return [
+    'động năng · dốc · m=' + simNum(S.m, 2) + ' kg',
+    'h₀=' + simNum(S.h0, 1) + ' m',
+    'μ=' + simNum(S.mu, 2),
+    'Eđ=' + simNum(st.ek, 1) + ' J',
+    'v=' + simNum(st.v, 2) + ' m/s',
+  ];
+}

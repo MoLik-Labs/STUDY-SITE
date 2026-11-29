@@ -23,6 +23,7 @@ import type { Track } from './youtube';
 import { SIM_DEF, parseSim, type SimState } from './sim/model';
 import { defaultBoard, parseBoard, type CirModel } from './board/model';
 import { parseBuild, defaultBuild, type BuildModel } from './builder/model';
+import { LAB_DEFAULT, parseLab, type LabState } from './lab/model';
 
 // ---------- giao diện ----------
 export const readingStore = createStore<Reading>('physics.reading.v2', parseReading({}), parseReading);
@@ -279,3 +280,12 @@ export const useBoard = () => useStore(boardStore);
 
 export const buildStore = createStore<BuildModel>('physics.build.v1', defaultBuild(), parseBuild);
 export const useBuild = () => useStore(buildStore);
+
+// ---------- phòng thí nghiệm (sổ ghi chép dùng chung) ----------
+export const labStore = createStore<LabState>('physics.lab.v1', LAB_DEFAULT, parseLab);
+export const useLab = () => useStore(labStore);
+
+/** Thêm một dòng vào sổ thí nghiệm dùng chung; giữ tối đa 300 dòng. */
+export function labAddLog(st: string, cells: string[]): void {
+  labStore.set(prev => ({ ...prev, log: [...prev.log, { st, at: Date.now(), cells }].slice(-300) }));
+}

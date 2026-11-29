@@ -1,7 +1,7 @@
-import { useEffect, type PointerEvent as RPointerEvent } from 'react';
+import { useEffect, useState, type PointerEvent as RPointerEvent } from 'react';
 import { href } from '../router';
-import { simStore, useSim } from '../lib/stores';
-import { SIM_MED, SIM_TABS, energySolve, shadowGeom, simNum, SHADOW, type SimState, type SimTab } from '../lib/sim/model';
+import { labAddLog, simStore, useSim } from '../lib/stores';
+import { SIM_MED, SIM_TABS, energySolve, shadowGeom, simNum, simRecordCells, SHADOW, type SimState, type SimTab } from '../lib/sim/model';
 import { energySvg, refrSvg, shadowSvg } from '../lib/sim/svg';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -86,6 +86,12 @@ function EnergyControls({ S }: { S: SimState }) {
 
 export function Sim() {
   const S = useSim();
+  const [saved, setSaved] = useState(false);
+
+  const record = () => {
+    labAddLog('sim', simRecordCells(simStore.get()));
+    setSaved(true);
+  };
 
   // Thả bóng: mỗi 40 ms đi thêm một đoạn theo vận tốc hiện tại, dừng ở điểm ma sát ăn hết động năng.
   useEffect(() => {
@@ -155,6 +161,14 @@ export function Sim() {
           {S.st === 'refr' && <RefrControls S={S} />}
           {S.st === 'shadow' && <ShadowControls S={S} />}
           {S.st === 'energy' && <EnergyControls S={S} />}
+          <div className="sim-btns">
+            <button className="btn ghost sm" onClick={record}>
+              Ghi vào sổ thí nghiệm
+            </button>
+            <span className="ok-msg" role="status">
+              {saved ? 'Đã ghi vào sổ thí nghiệm — xem ở trang Phòng thí nghiệm.' : ''}
+            </span>
+          </div>
         </div>
       </div>
     </section>

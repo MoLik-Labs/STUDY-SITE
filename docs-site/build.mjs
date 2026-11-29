@@ -175,7 +175,7 @@ export async function buildDocs({ source = SOURCE, out = path.join(HERE, 'dist')
 <p><a class="btn" href="${pages[1].file}">Mở mục 0: ${esc(pages[1].title)}</a></p>`;
   await put('index.html', page({
     title: 'Cấu hình Firebase từ A đến Z',
-    desc: 'Hướng dẫn từng bước cấu hình Firebase (đăng nhập, Firestore, App Check) cho STUDY-SITE, chạy trên Cloudflare Workers.',
+    desc: 'Hướng dẫn từng bước cấu hình Firebase (đăng nhập, App Check) và Cloudflare KV cho STUDY-SITE, chạy trên Cloudflare Workers.',
     bodyHtml: introHtml + startHtml,
     toc: [],
     current: 'index.html',

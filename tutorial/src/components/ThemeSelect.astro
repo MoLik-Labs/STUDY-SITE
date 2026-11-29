@@ -1,0 +1,86 @@
+---
+// Bộ chọn bảng màu: Latte (sáng), Mocha, Rừng, Nord, Gruvbox (tối), hoặc theo máy.
+// Lưu vào sf.theme.v1 (cùng khoá với site chính) và đồng bộ starlight-theme để Starlight không ghi đè.
+const OPTIONS = [
+  { id: 'system', label: 'Theo máy' },
+  { id: 'latte', label: 'Latte (sáng)' },
+  { id: 'mocha', label: 'Mocha (tối)' },
+  { id: 'forest', label: 'Rừng (tối)' },
+  { id: 'nord', label: 'Nord (tối)' },
+  { id: 'gruvbox', label: 'Gruvbox (tối)' },
+];
+---
+
+<label class="sf-theme">
+  <span>Giao diện</span>
+  <select class="sf-theme-select" aria-label="Chọn bảng màu">
+    {OPTIONS.map((o) => <option value={o.id}>{o.label}</option>)}
+  </select>
+</label>
+
+<script>
+  const KEY = 'sf.theme.v1';
+  const STARLIGHT_KEY = 'starlight-theme';
+  const PALETTES = ['latte', 'mocha', 'forest', 'nord', 'gruvbox'];
+  // Starlight dựng bộ chọn này ở hai nơi (thanh trên và menu di động): gắn sự kiện cho mọi bộ chọn.
+  const selects = Array.from(document.querySelectorAll<HTMLSelectElement>('.sf-theme-select'));
+
+  function readChoice(): string {
+    try {
+      const v = localStorage.getItem(KEY);
+      return v === 'system' || PALETTES.includes(v ?? '') ? (v as string) : 'system';
+    } catch {
+      return 'system';
+    }
+  }
+
+  function resolve(choice: string): string {
+    if (choice !== 'system') return choice;
+    return window.matchMedia('(prefers-color-scheme: light)').matches ? 'latte' : 'mocha';
+  }
+
+  function apply(choice: string) {
+    const palette = resolve(choice);
+    const root = document.documentElement;
+    root.dataset.palette = palette;
+    root.dataset.theme = palette === 'latte' ? 'light' : 'dark';
+    try {
+      localStorage.setItem(KEY, choice);
+      if (choice === 'system') localStorage.removeItem(STARLIGHT_KEY);
+      else localStorage.setItem(STARLIGHT_KEY, palette === 'latte' ? 'light' : 'dark');
+    } catch {
+      /* không lưu được (chế độ riêng tư): vẫn đổi tạm thời */
+    }
+    selects.forEach((s) => (s.value = choice));
+  }
+
+  // Đồng bộ ngay khi tải: nếu không, Starlight tự đặt data-theme theo hệ điều hành
+  // (sáng) trong khi bảng màu đã lưu là tối, làm Expressive Code dùng sai biến thể.
+  const initial = readChoice();
+  apply(initial);
+  selects.forEach((s) => {
+    s.addEventListener('change', () => apply(s.value));
+  });
+  window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', () => {
+    if (readChoice() === 'system') apply('system');
+  });
+</script>
+
+<style>
+  .sf-theme {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 0.9rem;
+    color: var(--sl-color-text);
+  }
+  .sf-theme-select {
+    font: inherit;
+    color: var(--sl-color-white);
+    background: var(--sl-color-bg-nav);
+    border: 1px solid var(--sl-color-hairline);
+    border-radius: 8px;
+    padding: 0.3rem 0.5rem;
+    min-height: 36px;
+  }
+</style>

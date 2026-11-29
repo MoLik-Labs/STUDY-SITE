@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>7. Xử lý sự cố — Cấu hình Firebase cho STUDY-SITE</title>
+<meta name="description" content="Mục 7 của hướng dẫn cấu hình Firebase: Xử lý sự cố.">
+<link rel="stylesheet" href="assets/docs.css">
+</head>
+<body>
+<a class="skip" href="#main">Bỏ qua menu</a>
+<header class="top">
+  <a class="brand" href="index.html">Cấu hình Firebase cho STUDY-SITE</a>
+  <nav class="ext" aria-label="Liên kết ngoài">
+    <a href="https://console.firebase.google.com" rel="noopener">Firebase Console</a>
+    <a href="https://github.com/MoLik-Labs/STUDY-SITE" rel="noopener">GitHub</a>
+  </nav>
+</header>
+<div class="layout">
+<aside class="side" aria-label="Danh sách mục">
+  <p class="side-title">Các mục</p>
+  <ol>
+<li><a href="index.html">Tổng quan</a></li>
+<li><a href="00-truoc-khi-bat-dau.html"><span class="num">0</span>Trước khi bắt đầu</a></li>
+<li><a href="01-tao-du-an-firebase-mot-lan.html"><span class="num">1</span>Tạo dự án Firebase (một lần)</a></li>
+<li><a href="02-khai-bao-bien-tren-cloudflare-workers.html"><span class="num">2</span>Khai báo biến trên Cloudflare Workers</a></li>
+<li><a href="03-tao-cloudflare-kv-mot-lan.html"><span class="num">3</span>Tạo Cloudflare KV (một lần)</a></li>
+<li><a href="04-app-check-tuy-chon-nen-lam.html"><span class="num">4</span>App Check (tuỳ chọn, nên làm)</a></li>
+<li><a href="05-kiem-tra-sau-khi-thiet-lap.html"><span class="num">5</span>Kiểm tra sau khi thiết lập</a></li>
+<li><a href="06-gioi-han-goi-mien-phi.html"><span class="num">6</span>Giới hạn gói miễn phí</a></li>
+<li><a href="07-xu-ly-su-co.html" class="on" aria-current="page"><span class="num">7</span>Xử lý sự cố</a></li>
+  </ol>
+</aside>
+<main id="main">
+<article>
+<h1>7. Xử lý sự cố</h1>
+<div class="tablewrap"><table>
+<thead>
+<tr>
+<th>Triệu chứng</th>
+<th>Nguyên nhân thường gặp</th>
+<th>Cách sửa</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Nút đăng nhập không làm gì</td>
+<td>Thiếu biến <code>FIREBASE_*</code></td>
+<td>Kiểm tra mục 2</td>
+</tr>
+<tr>
+<td>&quot;Tên miền này chưa được thêm&quot;</td>
+<td>Tên miền chưa có trong Authorized domains</td>
+<td>Thêm ở mục 1.4</td>
+</tr>
+<tr>
+<td>Đăng nhập được nhưng không đồng bộ</td>
+<td>Chưa tạo KV (mục 3) hoặc <code>wrangler.jsonc</code> chưa có binding</td>
+<td>Làm mục 3 rồi deploy</td>
+</tr>
+<tr>
+<td>&quot;Dữ liệu chưa sẵn sàng trên bản này&quot;</td>
+<td>Binding <code>DATA</code> thiếu</td>
+<td>Làm mục 3</td>
+</tr>
+<tr>
+<td>&quot;Vượt hạn mức miễn phí&quot; hoặc lỗi ghi</td>
+<td>Hết 1.000 lượt ghi KV trong ngày</td>
+<td>Chờ đến ngày mai hoặc nâng gói</td>
+</tr>
+</tbody></table></div>
+<p>Trang Quyền riêng tư (<code>/quyen-rieng-tu/</code>) mô tả cho người dùng dữ liệu nào được lưu và lưu ở đâu.</p>
+
+</article>
+<nav class="pager" aria-label="Chuyển trang"><a class="prev" href="06-gioi-han-goi-mien-phi.html"><span>← Trước</span>Giới hạn gói miễn phí</a><span></span></nav>
+</main>
+
+</div>
+<footer class="foot">Tài liệu này được dựng từ <code>docs/FIREBASE-SETUP.md</code>. Sửa nguồn đó rồi chạy <code>npm run docs</code>.</footer>
+<script src="assets/docs.js" defer></script>
+</body>
+</html>

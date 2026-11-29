@@ -1,0 +1,5 @@
+/* Tinh chỉnh nhỏ trên Starlight. Font: font hệ thống của Starlight (không tải font ngoài, riêng tư và nhanh). */
+:focus-visible {
+  outline: 3px solid var(--sl-color-accent);
+  outline-offset: 2px;
+}

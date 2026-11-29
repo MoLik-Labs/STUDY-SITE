@@ -37,14 +37,12 @@ test('lịch tuần: 7 ngày, ngày hôm nay được đánh dấu', () => {
 test('thêm việc hiển thị ngay và còn sau khi tải lại', () => {
   const t = setup();
   const form = t.$('form.add-task');
-  form.elements.title.value = 'Đọc chương 1 Hansen';
-  form.elements.course.value = 'kinh-te-luong';
+  form.elements.title.value = 'Ôn định luật II Newton';
   t.submit(form);
-  assert.ok(t.root.textContent.includes('Đọc chương 1 Hansen'));
-  assert.ok(t.root.textContent.includes('Kinh tế lượng'), 'hiện tên môn');
+  assert.ok(t.root.textContent.includes('Ôn định luật II Newton'));
 
   const again = setup({ storageInit: { [KEY]: t.storage.getItem(KEY) } });
-  assert.ok(again.root.textContent.includes('Đọc chương 1 Hansen'), 'còn sau khi mở lại');
+  assert.ok(again.root.textContent.includes('Ôn định luật II Newton'), 'còn sau khi mở lại');
 });
 
 test('tiêu đề có HTML được hiển thị như chữ, không thành thẻ', () => {
@@ -69,26 +67,10 @@ test('đánh dấu xong và xoá việc', () => {
   assert.equal(t.$$('li.task').length, 0);
 });
 
-test('trang môn: tiến độ, đánh dấu tài liệu, ghi chú được lưu', () => {
+test('đường dẫn môn cũ không còn trang: không hiện tài liệu của môn đó', () => {
   const t = setup({ page: 'course:kinh-te-luong' });
-  assert.match(t.$('.course-progress .meta').textContent, /0\/3/);
-  const box = t.$('.res-list input[type=checkbox]');
-  t.check(box, true);
-  assert.match(t.$('.course-progress .meta').textContent, /1\/3/);
-  const note = t.$('#course-note');
-  note.value = 'Nhớ công thức OLS';
-  note.dispatchEvent(new t.win.Event('input', { bubbles: true }));
-  const again = setup({ page: 'course:kinh-te-luong', storageInit: { [KEY]: t.storage.getItem(KEY) } });
-  assert.match(again.$('.course-progress .meta').textContent, /1\/3/);
-  assert.equal(again.$('#course-note').value, 'Nhớ công thức OLS');
-});
-
-test('trang môn hiển thị nhãn kiểm tra đúng với cờ verified', () => {
-  const t = setup({ page: 'course:tieng-trung-doc-viet' });
-  const badges = t.$$('.badge').map(b => b.textContent);
-  assert.ok(badges.every(b => b === 'Đã mở trang kiểm tra'), 'môn này đều đã mở');
-  const t2 = setup({ page: 'course:tieng-anh-chuyen-nganh-nghe' });
-  assert.ok(t2.$$('.badge').every(b => b.textContent === 'Chưa mở trang kiểm tra'));
+  assert.equal(t.$('.res-list'), null, 'không có danh sách tài liệu');
+  assert.ok(!t.root.textContent.includes('Kinh tế lượng'), 'không nhắc tên môn đã gỡ');
 });
 
 test('môn tự tạo: tạo, thêm mục có liên kết an toàn, đánh dấu', () => {
@@ -164,9 +146,9 @@ test('trang chủ: khối Hôm nay hiện việc đến hạn và môn nên họ
   const today = t.$('section.today');
   assert.ok(today, 'có khối Hôm nay');
   assert.match(today.textContent, /1 việc đến hạn hôm nay/);
-  const focus = today.querySelector('a.focus');
-  assert.ok(focus, 'có gợi ý học tiếp');
-  assert.equal(focus.getAttribute('href'), '/tieng-anh-chuyen-nganh-doc/', 'mọi môn 0% → môn đầu tiên');
+  // Không còn môn có sẵn: không có gợi ý môn, chỉ có lời nhắc.
+  assert.equal(today.querySelector('a.focus'), null, 'không gợi ý môn đã gỡ');
+  assert.match(today.textContent, /Chưa có mục nào để gợi ý/);
 });
 
 test('trang chủ: việc quá hạn được đếm riêng', () => {
@@ -321,4 +303,90 @@ test('quên mật khẩu: chưa nhập email thì nhắc, không gọi mạng; c
   await t.tick();
   assert.deepEqual(t.calls[0], ['reset', 'an@example.com']);
   assert.match(t.$('.msg.ok').textContent, /Nếu email này đã đăng ký/);
+});
+
+test('ôn tập: thêm thẻ, hiện đáp án, chấm nhớ rồi thẻ biến khỏi hàng đến hạn', () => {
+  const { root, $, $$, submit, app, storage } = setup({ hash: '#/on-tap' });
+  assert.ok($('.review h1'), 'có tiêu đề Ôn tập');
+  assert.match(root.textContent, /Chưa có thẻ nào/);
+  const form = $('.card-form');
+  form.querySelector('textarea[name=front]').value = 'Econometrics là gì?';
+  form.querySelector('textarea[name=back]').value = 'Kinh tế lượng.';
+  submit(form);
+  assert.match(root.textContent, /1 cần ôn hôm nay/);
+  assert.equal($('.card-front').textContent, 'Econometrics là gì?');
+  assert.equal($('.card-back'), null, 'đáp án ẩn cho đến khi bấm');
+  $$('button').find(b => b.textContent === 'Hiện đáp án').click();
+  assert.equal($('.card-back').textContent, 'Kinh tế lượng.');
+  $$('button').find(b => b.textContent === 'Nhớ rồi').click();
+  assert.match(root.textContent, /Xong 1 thẻ hôm nay/);
+  const saved = JSON.parse(storage.getItem(KEY));
+  assert.equal(saved.cards[0].box, 1);
+  assert.equal(saved.cards[0].due, '2026-11-18');
+  app.dispose();
+});
+
+test('ôn tập: thẻ quên thì quay lại ngày mai, không hiện trong phiên hôm nay', () => {
+  const { root, $, $$, submit, app } = setup({ hash: '#/on-tap' });
+  const form = $('.card-form');
+  form.querySelector('textarea[name=front]').value = 'Từ mới';
+  submit(form);
+  $$('button').find(b => b.textContent === 'Hiện đáp án').click();
+  $$('button').find(b => b.textContent === 'Chưa nhớ').click();
+  assert.match(root.textContent, /Thẻ quên sẽ quay lại ngày mai/);
+  app.dispose();
+});
+
+test('trang chủ có khối Ôn tập với số thẻ cần ôn', () => {
+  const { $, submit, app } = setup({ hash: '' });
+  assert.ok($('[data-block="review"]'));
+  app.dispose();
+});
+
+test('kỳ thi: thêm qua form, hiện số ngày còn lại; xoá được', () => {
+  const t = setup();
+  const form = t.$('form.add-exam');
+  form.elements.title.value = 'Giữa kỳ Vật lí 1';
+  form.elements.date.value = '2026-11-26';
+  t.submit(form);
+  assert.ok(t.$('.exam-list').textContent.includes('Còn 10 ngày'));
+  assert.ok(t.$('.exam-list').textContent.includes('Giữa kỳ Vật lí 1'));
+  t.$('button[aria-label^="Xoá kỳ thi"]').click();
+  assert.equal(t.$('.exam-list'), null);
+});
+
+test('tiến độ 7 ngày: hiện số việc đã xong và tỉ lệ', () => {
+  const t = setup({ storageInit: { [KEY]: JSON.stringify({ v: 2, tasks: [
+    { id: 'a', title: 'Một', course: '', date: '2026-11-16', done: true },
+    { id: 'b', title: 'Hai', course: '', date: '2026-11-15', done: false },
+  ] }) } });
+  assert.ok(t.root.textContent.includes('Đã xong 1/2 việc (50%).'));
+  assert.equal(t.$$('.week-bars .day-bar').length, 7);
+});
+
+test('bố cục trang chủ cũ (5 khối) vẫn giữ thứ tự, khối mới nối cuối', () => {
+  const t = setup({ storageInit: { 'sf.home.v1': JSON.stringify(['courses', 'today', 'week', 'timer', 'review']) } });
+  const order = t.$$('[data-block]').map(b => b.getAttribute('data-block'));
+  assert.deepEqual(order.slice(0, 5), ['courses', 'today', 'week', 'timer', 'review']);
+  assert.deepEqual(order.slice(5).sort(), ['exams', 'progress']);
+});
+
+// ---- Giao diện: chọn theme trên trang Tài khoản ----
+test('Tài khoản: có 6 lựa chọn giao diện, lưu theme và đặt data-theme ngay khi chọn', () => {
+  const dom = new JSDOM('<!doctype html><main id="main"></main>', { url: 'https://site.test/account' });
+  const win = dom.window;
+  const root = win.document.getElementById('main');
+  mountApp(root, { storage: win.localStorage, page: 'account', win, now: NOW });
+  const radios = [...root.querySelectorAll('.theme-pick input[type=radio]')];
+  assert.deepEqual(radios.map(r => r.value), ['system', 'latte', 'mocha', 'forest', 'nord', 'gruvbox']);
+  assert.equal(root.querySelector('.theme-pick input[value=system]').checked, true, 'mặc định là theo máy');
+  const mocha = root.querySelector('.theme-pick input[value=mocha]');
+  mocha.checked = true;
+  mocha.dispatchEvent(new win.Event('change', { bubbles: true }));
+  assert.equal(win.localStorage.getItem('sf.theme.v1'), 'mocha');
+  assert.equal(win.document.documentElement.dataset.theme, 'mocha');
+  // Sau khi vẽ lại, lựa chọn đã lưu được đánh dấu đúng.
+  const again = root.querySelector('.theme-pick input[value=mocha]');
+  assert.equal(again.checked, true);
+  assert.ok(again.closest('.theme-opt').classList.contains('is-on'));
 });

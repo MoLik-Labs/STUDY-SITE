@@ -18,7 +18,8 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # Node 24 (LTS): Astro 7 cần ≥ 22.23.4; @firebase/* cần ≥ 24.12.
+          node-version: '24'
 
       # `npm ci` chạy hook prepare → dựng lại dist/ từ site/ và src/ (Vật lí).
       - name: Cài đặt và dựng dist/

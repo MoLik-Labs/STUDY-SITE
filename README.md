@@ -17,13 +17,20 @@ Chế độ khách dùng đầy đủ, không cần tài khoản. Dữ liệu kh
 
 ## Lệnh
 
+Cần Node 24 LTS (xem `.nvmrc`). CI dùng cùng phiên bản.
+
 ```bash
 npm ci                 # cài đặt; hook prepare dựng dist/
 npm run build          # node site/build.mjs → dist/
 npm run serve          # máy chủ thử tại :8124 (đọc biến FIREBASE_* từ môi trường)
 npm test               # build tạm + kiểm thử site (node:test + jsdom)
 npm run deploy         # build + npx wrangler deploy
+npm run docs:dev       # web hướng dẫn (Astro + Starlight) tại :4321
+npm run docs:build     # dựng web hướng dẫn → tutorial/dist (link chết làm lỗi)
 ```
+
+Web hướng dẫn GitHub nằm ở `tutorial/` (Astro + Starlight), triển khai qua GitHub Pages bởi
+`.github/workflows/pages.yml` khi merge vào `main`. Trên Pages, bật: Settings → Pages → Source: GitHub Actions.
 
 Kiểm thử trình duyệt (cần Chromium và Playwright): `tools/browser/account_flow.py`,
 `tools/browser/site_checks.py`. Cài trình duyệt: `bash tools/browser/install.sh`.
@@ -33,7 +40,7 @@ Kiểm thử trình duyệt (cần Chromium và Playwright): `tools/browser/acco
 Biến môi trường trên Worker (không đặt trong repo):
 
 - `FIREBASE_API_KEY`, `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID` (tuỳ chọn `FIREBASE_AUTH_DOMAIN`): bật đăng nhập và đồng bộ. Thiếu thì chế độ khách.
-- Không đặt khoá bí mật của Firebase (service account, Admin SDK) vào Worker. App chỉ dùng khoá web công khai; dữ liệu được bảo vệ bởi `firestore.rules`.
+- Không đặt khoá bí mật nào vào repo hay vào trang. App chỉ dùng khoá web công khai của Firebase; dữ liệu nằm trong Cloudflare KV và Worker kiểm quyền bằng ID token.
 
 Chi tiết: `docs/FIREBASE-SETUP.md`, `docs/CLOUDFLARE.md`.
 
@@ -43,18 +50,16 @@ Chi tiết: `docs/FIREBASE-SETUP.md`, `docs/CLOUDFLARE.md`.
 site/              khung site mới (nguồn của mọi trang ngoài Vật lí)
   build.mjs        dựng dist/ (site + /physic/ + _headers + sw.js + _worker.mjs)
   worker.template.js  Worker: /__version và /assets/config.js
-  src/             app.js, cloud.js, logic.js, store.js, boot.js, courses.js, sw.template.js
+  src/             app.js, cloud.js, logic.js, store.js, boot.js, sw.template.js
   test/            node:test (logic, giao diện, build, Worker) và máy chủ thử
 src/               mã nguồn Vật lí (build.py --physics-only) và module dùng chung
 dist/              đầu ra đã commit (CI kiểm tra khớp với nguồn)
-firestore.rules     quy tắc bảo mật Firestore (lớp bảo vệ dữ liệu thật)
 tools/browser/     kiểm thử trình duyệt
-docs/              tài liệu (HANDOFF, CLOUDFLARE, FIREBASE-SETUP, COURSE-RESOURCES, REWRITE-PLAN)
+docs/              tài liệu (API, DESIGN, PERFORMANCE, CLOUDFLARE, FIREBASE-SETUP, HANDOFF, REWRITE-PLAN)
+tutorial/          web hướng dẫn GitHub (Astro + Starlight): src/content/docs/guide/NN-*.md là nội dung, astro.config.mjs và src/ là cấu hình và giao diện
 ```
 
 ## Ghi chú
 
-- `src/` vẫn chứa các module của app cũ. Chúng không nằm trong bản deploy; việc dọn sâu
-  nằm trong `docs/HANDOFF.md`.
-- Tài liệu có cờ `verified: false` trong `site/src/courses.js` chưa được kiểm tra bản quyền
-  và URL. Xem `docs/COURSE-RESOURCES.md`.
+- Chỉ còn Vật lí trong app. Mã của các môn cũ đã gỡ khỏi cây làm việc; còn trong lịch sử Git.
+- `src/` chứa mã Vật lí và các module dùng chung. Việc dọn sâu nằm trong `docs/HANDOFF.md`.

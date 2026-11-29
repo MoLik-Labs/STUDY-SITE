@@ -1,0 +1,202 @@
+/* Bảng màu web hướng dẫn: 5 bảng (Latte sáng; Mocha, Rừng, Nord, Gruvbox tối).
+   Giá trị khớp với site chính (site/src/styles.css): kiểm tra bởi tutorial/test/theme.test.mjs.
+   Ghi đè biến của Starlight ở lớp không-layer nên thắng CSS mặc định của Starlight. */
+/* latte */
+:root[data-palette='latte'] {
+  color-scheme: light;
+  --sl-color-black: #eff1f5;
+  --sl-color-white: #4c4f69;
+  --sl-color-gray-1: #4c4f69;
+  --sl-color-gray-2: #5c5f77;
+  --sl-color-gray-3: #63667a;
+  --sl-color-gray-4: #8c8fa1;
+  --sl-color-gray-5: #ccd0da;
+  --sl-color-gray-6: #e6e9ef;
+  --sl-color-gray-7: #ffffff;
+  --sl-color-text: #5c5f77;
+  --sl-color-text-accent: #1d62eb;
+  --sl-color-text-invert: #ffffff;
+  --sl-color-accent: #1d62eb;
+  --sl-color-accent-low: color-mix(in srgb, #1d62eb 16%, #eff1f5);
+  --sl-color-accent-high: #0f3f9c;
+  --sl-color-bg: #eff1f5;
+  --sl-color-bg-nav: #eff1f5;
+  --sl-color-bg-sidebar: #eff1f5;
+  --sl-color-bg-inline-code: #e6e9ef;
+  --sl-color-bg-accent: #1d62eb;
+  --sl-color-hairline: #ccd0da;
+  --sl-color-hairline-light: #ccd0da;
+  --sl-color-hairline-shade: #ccd0da;
+  --sl-color-green: #368624;
+  --sl-color-green-low: color-mix(in srgb, #368624 16%, #eff1f5);
+  --sl-color-green-high: #368624;
+  --sl-color-blue: #1d62eb;
+  --sl-color-blue-low: color-mix(in srgb, #1d62eb 16%, #eff1f5);
+  --sl-color-blue-high: #1d62eb;
+  --sl-color-orange: #8c5a00;
+  --sl-color-orange-low: color-mix(in srgb, #8c5a00 16%, #eff1f5);
+  --sl-color-orange-high: #8c5a00;
+  --sl-color-red: #d20f39;
+  --sl-color-red-low: color-mix(in srgb, #d20f39 16%, #eff1f5);
+  --sl-color-red-high: #d20f39;
+}
+
+/* mocha */
+:root[data-palette='mocha'] {
+  color-scheme: dark;
+  --sl-color-black: #1e1e2e;
+  --sl-color-white: #cdd6f4;
+  --sl-color-gray-1: #cdd6f4;
+  --sl-color-gray-2: #bac2de;
+  --sl-color-gray-3: #a6adc8;
+  --sl-color-gray-4: #6c7086;
+  --sl-color-gray-5: #313244;
+  --sl-color-gray-6: #313244;
+  --sl-color-gray-7: #181825;
+  --sl-color-text: #bac2de;
+  --sl-color-text-accent: #89b4fa;
+  --sl-color-text-invert: #11111b;
+  --sl-color-accent: #89b4fa;
+  --sl-color-accent-low: color-mix(in srgb, #89b4fa 16%, #1e1e2e);
+  --sl-color-accent-high: #b4d0fe;
+  --sl-color-bg: #1e1e2e;
+  --sl-color-bg-nav: #1e1e2e;
+  --sl-color-bg-sidebar: #1e1e2e;
+  --sl-color-bg-inline-code: #313244;
+  --sl-color-bg-accent: #89b4fa;
+  --sl-color-hairline: #313244;
+  --sl-color-hairline-light: #313244;
+  --sl-color-hairline-shade: #313244;
+  --sl-color-green: #a6e3a1;
+  --sl-color-green-low: color-mix(in srgb, #a6e3a1 16%, #1e1e2e);
+  --sl-color-green-high: #a6e3a1;
+  --sl-color-blue: #89b4fa;
+  --sl-color-blue-low: color-mix(in srgb, #89b4fa 16%, #1e1e2e);
+  --sl-color-blue-high: #89b4fa;
+  --sl-color-orange: #f9e2af;
+  --sl-color-orange-low: color-mix(in srgb, #f9e2af 16%, #1e1e2e);
+  --sl-color-orange-high: #f9e2af;
+  --sl-color-red: #f38ba8;
+  --sl-color-red-low: color-mix(in srgb, #f38ba8 16%, #1e1e2e);
+  --sl-color-red-high: #f38ba8;
+}
+
+/* forest */
+:root[data-palette='forest'] {
+  color-scheme: dark;
+  --sl-color-black: #2d353b;
+  --sl-color-white: #d3c6aa;
+  --sl-color-gray-1: #d3c6aa;
+  --sl-color-gray-2: #c3bba3;
+  --sl-color-gray-3: #adb7af;
+  --sl-color-gray-4: #859289;
+  --sl-color-gray-5: #475258;
+  --sl-color-gray-6: #3d484d;
+  --sl-color-gray-7: #343f44;
+  --sl-color-text: #c3bba3;
+  --sl-color-text-accent: #a7c080;
+  --sl-color-text-invert: #2d353b;
+  --sl-color-accent: #a7c080;
+  --sl-color-accent-low: color-mix(in srgb, #a7c080 16%, #2d353b);
+  --sl-color-accent-high: #c8dca6;
+  --sl-color-bg: #2d353b;
+  --sl-color-bg-nav: #2d353b;
+  --sl-color-bg-sidebar: #2d353b;
+  --sl-color-bg-inline-code: #3d484d;
+  --sl-color-bg-accent: #a7c080;
+  --sl-color-hairline: #475258;
+  --sl-color-hairline-light: #475258;
+  --sl-color-hairline-shade: #475258;
+  --sl-color-green: #83c092;
+  --sl-color-green-low: color-mix(in srgb, #83c092 16%, #2d353b);
+  --sl-color-green-high: #83c092;
+  --sl-color-blue: #7fbbb3;
+  --sl-color-blue-low: color-mix(in srgb, #7fbbb3 16%, #2d353b);
+  --sl-color-blue-high: #7fbbb3;
+  --sl-color-orange: #dbbc7f;
+  --sl-color-orange-low: color-mix(in srgb, #dbbc7f 16%, #2d353b);
+  --sl-color-orange-high: #dbbc7f;
+  --sl-color-red: #ea9092;
+  --sl-color-red-low: color-mix(in srgb, #ea9092 16%, #2d353b);
+  --sl-color-red-high: #ea9092;
+}
+
+/* nord */
+:root[data-palette='nord'] {
+  color-scheme: dark;
+  --sl-color-black: #2e3440;
+  --sl-color-white: #eceff4;
+  --sl-color-gray-1: #eceff4;
+  --sl-color-gray-2: #d8dee9;
+  --sl-color-gray-3: #b8c2d0;
+  --sl-color-gray-4: #7b88a1;
+  --sl-color-gray-5: #434c5e;
+  --sl-color-gray-6: #434c5e;
+  --sl-color-gray-7: #3b4252;
+  --sl-color-text: #d8dee9;
+  --sl-color-text-accent: #88c0d0;
+  --sl-color-text-invert: #2e3440;
+  --sl-color-accent: #88c0d0;
+  --sl-color-accent-low: color-mix(in srgb, #88c0d0 16%, #2e3440);
+  --sl-color-accent-high: #b0dbe6;
+  --sl-color-bg: #2e3440;
+  --sl-color-bg-nav: #2e3440;
+  --sl-color-bg-sidebar: #2e3440;
+  --sl-color-bg-inline-code: #434c5e;
+  --sl-color-bg-accent: #88c0d0;
+  --sl-color-hairline: #434c5e;
+  --sl-color-hairline-light: #434c5e;
+  --sl-color-hairline-shade: #434c5e;
+  --sl-color-green: #a3be8c;
+  --sl-color-green-low: color-mix(in srgb, #a3be8c 16%, #2e3440);
+  --sl-color-green-high: #a3be8c;
+  --sl-color-blue: #81a1c1;
+  --sl-color-blue-low: color-mix(in srgb, #81a1c1 16%, #2e3440);
+  --sl-color-blue-high: #81a1c1;
+  --sl-color-orange: #ebcb8b;
+  --sl-color-orange-low: color-mix(in srgb, #ebcb8b 16%, #2e3440);
+  --sl-color-orange-high: #ebcb8b;
+  --sl-color-red: #e49aa1;
+  --sl-color-red-low: color-mix(in srgb, #e49aa1 16%, #2e3440);
+  --sl-color-red-high: #e49aa1;
+}
+
+/* gruvbox */
+:root[data-palette='gruvbox'] {
+  color-scheme: dark;
+  --sl-color-black: #282828;
+  --sl-color-white: #ebdbb2;
+  --sl-color-gray-1: #ebdbb2;
+  --sl-color-gray-2: #d5c4a1;
+  --sl-color-gray-3: #c2b8a9;
+  --sl-color-gray-4: #928374;
+  --sl-color-gray-5: #504945;
+  --sl-color-gray-6: #504945;
+  --sl-color-gray-7: #3c3836;
+  --sl-color-text: #d5c4a1;
+  --sl-color-text-accent: #8ec07c;
+  --sl-color-text-invert: #282828;
+  --sl-color-accent: #8ec07c;
+  --sl-color-accent-low: color-mix(in srgb, #8ec07c 16%, #282828);
+  --sl-color-accent-high: #b5d9a0;
+  --sl-color-bg: #282828;
+  --sl-color-bg-nav: #282828;
+  --sl-color-bg-sidebar: #282828;
+  --sl-color-bg-inline-code: #504945;
+  --sl-color-bg-accent: #8ec07c;
+  --sl-color-hairline: #504945;
+  --sl-color-hairline-light: #504945;
+  --sl-color-hairline-shade: #504945;
+  --sl-color-green: #b8bb26;
+  --sl-color-green-low: color-mix(in srgb, #b8bb26 16%, #282828);
+  --sl-color-green-high: #b8bb26;
+  --sl-color-blue: #83a598;
+  --sl-color-blue-low: color-mix(in srgb, #83a598 16%, #282828);
+  --sl-color-blue-high: #83a598;
+  --sl-color-orange: #fabd2f;
+  --sl-color-orange-low: color-mix(in srgb, #fabd2f 16%, #282828);
+  --sl-color-orange-high: #fabd2f;
+  --sl-color-red: #fc7c6d;
+  --sl-color-red-low: color-mix(in srgb, #fc7c6d 16%, #282828);
+  --sl-color-red-high: #fc7c6d;
+}

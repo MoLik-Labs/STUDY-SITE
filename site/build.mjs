@@ -23,12 +23,12 @@ const SITE_EXTERNAL = ['./config.js'];
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-export function routesFrom(courses) {
+// Các trang của app. Chỉ còn Vật lí (/physic/ do src/build.py tạo), nên không có trang môn động.
+export function routesFrom() {
   return [
     { path: '/', title: 'Kế hoạch học — lịch tuần và môn học', desc: 'Lịch tuần, việc cần làm và các môn học tự tạo.', page: 'planner' },
     { path: '/tai-khoan/', title: 'Tài khoản — Kế hoạch học', desc: 'Đăng nhập để đồng bộ kế hoạch học, hoặc dùng ở chế độ khách.', page: 'account' },
     { path: '/quyen-rieng-tu/', title: 'Quyền riêng tư — Kế hoạch học', desc: 'Dữ liệu nào được lưu, lưu ở đâu, và cách xoá.', page: 'privacy' },
-    ...courses.map(c => ({ path: '/' + c.slug + '/', title: c.name + ' — Kế hoạch học', desc: c.summary, page: 'course:' + c.slug })),
   ];
 }
 
@@ -86,7 +86,17 @@ export function siteCsp(physicsCsp) {
 }
 
 // Gom JS của site: boot.js (trang) và firebase-sdk.js (Firebase, tải lười) là hai entry; phần dùng chung thành chunk.
+// Script áp theme đồng bộ trong <head> (trước khi vẽ): một tệp độc lập, không chia chunk.
+async function bundleThemeInit(out) {
+  await esbuild({
+    entryPoints: [path.join(SRC, 'theme-init.js')],
+    outfile: path.join(out, 'assets', 'theme-init.js'),
+    bundle: true, format: 'iife', minify: true, target: ['es2020'], legalComments: 'none', logLevel: 'warning',
+  });
+}
+
 export async function bundleSite(out) {
+  await bundleThemeInit(out);
   await esbuild({
     // firebase-sdk.js là entry riêng: bản Vật lí (src/account.js) tải nó bằng import() từ /assets/.
     entryPoints: [path.join(SRC, 'boot.js'), path.join(SRC, 'firebase-sdk.js')],
@@ -144,9 +154,8 @@ async function buildId(out) {
 }
 
 export async function buildSite({ out = DEFAULT_OUT } = {}) {
-  const { COURSES } = await import(pathToFileURL(path.join(SRC, 'courses.js')).href);
   const shell = await readFile(path.join(HERE, 'shell.html'), 'utf8');
-  const routes = routesFrom(COURSES);
+  const routes = routesFrom();
   const version = JSON.parse(await readFile(path.join(ROOT, 'package.json'), 'utf8')).version;
 
   await rm(out, { recursive: true, force: true });
@@ -175,11 +184,17 @@ export async function buildSite({ out = DEFAULT_OUT } = {}) {
   const build = await buildId(out);
   const epoch = Number(process.env.SOURCE_DATE_EPOCH || 0);
   const builtAt = new Date(epoch * 1000).toISOString().replace('.000Z', 'Z');
-  const worker = (await readFile(path.join(HERE, 'worker.template.js'), 'utf8'))
+  const workerSrc = (await readFile(path.join(HERE, 'worker.template.js'), 'utf8'))
     .replace('__VERSION__', version)
     .replace('__BUILD_ID__', build)
     .replace('__BUILT_AT__', builtAt);
-  await writeFile(path.join(out, '_worker.mjs'), worker);
+  // Worker gom cả logic.js và api.js thành một tệp (không có import ngoài).
+  const bundled = await esbuild({
+    stdin: { contents: workerSrc, resolveDir: HERE, sourcefile: 'worker.template.js', loader: 'js' },
+    bundle: true, format: 'esm', platform: 'neutral', target: 'es2022', write: false,
+    legalComments: 'none', minify: true,
+  });
+  await writeFile(path.join(out, '_worker.mjs'), bundled.outputFiles[0].text);
 
   // Danh sách precache: mọi trang, bản Vật lí và mọi tệp trong assets/ (gồm chunk Firebase).
   const assetFiles = (await readdir(path.join(out, 'assets'))).filter(f => /\.(js|css)$/.test(f)).map(f => '/assets/' + f);

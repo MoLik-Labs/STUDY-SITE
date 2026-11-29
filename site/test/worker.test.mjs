@@ -119,7 +119,7 @@ test('_headers: CSP băm, mở đúng máy chủ Firebase, một frame-src, sw.j
   const csp = h.split('\n').find(l => l.includes('Content-Security-Policy')).trim();
   assert.match(csp, /connect-src 'self' https:\/\/identitytoolkit\.googleapis\.com/);
   assert.match(csp, /https:\/\/securetoken\.googleapis\.com/);
-  assert.match(csp, /https:\/\/firestore\.googleapis\.com/);
+  assert.doesNotMatch(csp, /firestore/, 'không còn Firestore');
   assert.match(csp, /script-src 'self' https:\/\/apis\.google\.com [^;]*'sha256-/);
   assert.equal((csp.match(/frame-src /g) || []).length, 1, 'chỉ một frame-src (directive trùng bị trình duyệt bỏ qua)');
   assert.match(csp, /frame-src https:\/\/\*\.firebaseapp\.com/);
@@ -159,8 +159,8 @@ test('Vật lí: meta CSP trong trang (áp dụng cùng header) cho phép máy c
   const meta = /http-equiv="Content-Security-Policy" content="([^"]*)"/.exec(html);
   assert.ok(meta, 'có meta CSP');
   const csp = meta[1];
-  assert.match(csp, /connect-src 'self' https:\/\/identitytoolkit\.googleapis\.com/, 'Vật lí gọi được Auth và Firestore');
-  assert.match(csp, /connect-src [^;]*https:\/\/firestore\.googleapis\.com/);
+  assert.match(csp, /connect-src 'self' https:\/\/identitytoolkit\.googleapis\.com/, 'Vật lí gọi được Auth');
+  assert.doesNotMatch(csp, /firestore/, 'không còn Firestore');
   assert.match(csp, /connect-src [^;]*https:\/\/content-firebaseappcheck\.googleapis\.com/);
   assert.match(csp, /script-src 'self' https:\/\/apis\.google\.com/);
   assert.match(csp, /frame-src [^;]*https:\/\/\*\.firebaseapp\.com/);

@@ -34,3 +34,11 @@ node_modules
 dev.vars
 .wrangler/
 site-dist/
+
+# bản dựng web hướng dẫn (Astro + Starlight), do CI dựng lại khi triển khai
+tutorial/dist/
+
+# web hướng dẫn (Astro): bộ nhớ đệm của Astro (tutorial/.astro/ đã có ở trên)
+
+# web hướng dẫn (Astro + Starlight): cache
+tutorial/.astro/
